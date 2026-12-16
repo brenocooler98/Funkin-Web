@@ -7,7 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Funkin Web</title>
-<link rel="icon" href="data:,">
+<meta name="apple-mobile-web-app-title" content="Funkin Web">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Friday Night Funkin' in your browser">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon.svg" sizes="any" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -15,9 +20,11 @@
 <div id="stage">
 <canvas id="game" width="1280" height="720"></canvas>
 <div id="boot">
+<img id="boot-icon" src="icons/icon.svg" alt="" width="128" height="128">
 <h1>FUNKIN WEB</h1>
 <p id="boot-status">Loading...</p>
 <button id="boot-start" type="button" hidden>TAP OR PRESS ENTER</button>
+<button id="boot-install" type="button" hidden>INSTALL APP</button>
 </div>
 </div>
 <script type="module" src="js/main.js"></script>

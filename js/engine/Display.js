@@ -45,6 +45,10 @@ export const Display = {
 
   async enterFullscreen() {
     if (document.fullscreenElement) return;
+    if (matchMedia('(display-mode: fullscreen)').matches) {
+      await Display.lockLandscape();
+      return;
+    }
     try {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     } catch {

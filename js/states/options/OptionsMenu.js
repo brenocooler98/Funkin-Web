@@ -1,5 +1,6 @@
 import { HEIGHT, WIDTH } from '../../config.js';
 import { Input } from '../../engine/Input.js';
+import { Install } from '../../engine/Install.js';
 import { SoundEffects } from '../../engine/Sound.js';
 import { BackButton } from '../BackButton.js';
 import { MenuItem, MenuList } from './MenuList.js';
@@ -20,6 +21,7 @@ export class OptionsMenu {
     this.create('PREFERENCES', () => state.openPage('preferences'));
     if (!Input.touch) this.create('CONTROLS', () => state.openPage('controls'));
     this.create('LAG ADJUSTMENT', () => state.openPage('offsets'));
+    if (Install.available) this.create('INSTALL APP', () => this.install());
     this.create('CLEAR SAVE DATA', () => this.openClearPrompt());
     if (!Input.touch) this.create('EXIT', () => state.exit());
     this.items.onChange = (item) => {
@@ -32,6 +34,17 @@ export class OptionsMenu {
 
   create(name, callback) {
     this.items.add(new MenuItem(0, 100 + this.items.items.length * 100, name, callback).center());
+  }
+
+  install() {
+    if (!Install.manual) {
+      Install.prompt();
+      return;
+    }
+    const close = () => {
+      this.prompt = null;
+    };
+    this.prompt = new Prompt('Open the Share menu\n\nand tap\n\nAdd to Home Screen', { yes: 'OK', no: 'Back', onYes: close, onNo: close });
   }
 
   openClearPrompt() {

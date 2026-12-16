@@ -90,6 +90,16 @@ export const Assets = {
     cache = await openCache();
   },
 
+  get cacheable() {
+    return Boolean(cache);
+  },
+
+  async prefetch(path) {
+    const url = root + encode(path);
+    if (await cache.match(url)) return;
+    await cache.put(url, await request(url));
+  },
+
   get soundExtension() {
     return soundExtension;
   },

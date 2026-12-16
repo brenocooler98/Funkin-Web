@@ -3,6 +3,8 @@ import { Assets } from './engine/Assets.js';
 import { Display } from './engine/Display.js';
 import { Game } from './engine/Game.js';
 import { Input } from './engine/Input.js';
+import { Install } from './engine/Install.js';
+import { Offline } from './engine/Offline.js';
 import { context, SoundEffects, Volume } from './engine/Sound.js';
 import { AtlasText } from './engine/Text.js';
 import { TitleState } from './states/TitleState.js';
@@ -10,13 +12,28 @@ import { TitleState } from './states/TitleState.js';
 const boot = document.getElementById('boot');
 const status = document.getElementById('boot-status');
 const button = document.getElementById('boot-start');
+const installButton = document.getElementById('boot-install');
 
 function showError(error) {
   boot.hidden = false;
   button.hidden = false;
+  installButton.hidden = true;
   button.textContent = 'RELOAD';
   button.onclick = () => location.reload();
   status.textContent = `Could not load the game files. Check your connection and try again. (${error.message})`;
+}
+
+function refreshInstall() {
+  installButton.hidden = button.hidden || !Install.available;
+}
+
+async function install() {
+  if (Install.manual) {
+    status.textContent = Install.instructions;
+    return;
+  }
+  await Install.prompt();
+  button.focus();
 }
 
 function waitForGesture() {
@@ -27,6 +44,7 @@ function waitForGesture() {
       resolve();
     };
     const onKey = (event) => {
+      if (event.target === installButton) return;
       if (event.code === 'Enter' || event.code === 'Space') {
         event.preventDefault();
         finish();
@@ -38,6 +56,9 @@ function waitForGesture() {
 }
 
 async function main() {
+  Install.onChange = refreshInstall;
+  Install.start();
+  installButton.addEventListener('click', install);
   Display.attach(document.getElementById('stage'));
   Input.binds = Save.binds;
   Volume.level = Save.options.volume;
@@ -52,17 +73,22 @@ async function main() {
   const title = new TitleState();
   status.textContent = 'Friday Night Funkin\' in your browser';
   button.hidden = false;
+  refreshInstall();
   button.focus();
   await waitForGesture();
   await context.resume();
+  const installed = Install.installed;
   if (Input.touch || Save.options.autoFullscreen) await Display.enterFullscreen();
   boot.hidden = true;
+  Install.onChange = null;
   Game.onError = showError;
   Game.start(document.getElementById('game'));
   addEventListener('pointerdown', () => context.state !== 'running' && context.resume());
   addEventListener('keydown', () => context.state !== 'running' && context.resume());
   document.addEventListener('fullscreenchange', () => Game.resize());
   await Game.switchState(title, { instant: true });
+  Install.onInstalled = () => Offline.saveMenus();
+  if (installed) Offline.saveMenus();
 }
 
 main().catch(showError);

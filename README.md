@@ -12,6 +12,7 @@ It reads the same data files as the original game (characters, stages, note styl
 - The original Freeplay: albums, difficulty stars, song filters, favorites, ranks and the idle DJ scenes
 - The sticker transition when leaving a song
 - The original Options menu: Preferences, Controls and Lag Adjustment with calibration and test modes
+- Installable as an app on phones and computers
 - Scores and ranks saved in the browser
 
 Not included yet: Weekend 1, the Pico mixes, character select, the rank animation in Freeplay, cutscenes, dialogue and the chart editor.
@@ -27,6 +28,12 @@ npx serve
 ```
 
 To publish it, open the repository settings, go to Pages and deploy the `main` branch from the root folder.
+
+## Install as an app
+
+Open the published site and choose Install App on the first screen or in Options. On iPhone and iPad, open the Share menu and tap Add to Home Screen. Browsers only allow this over HTTPS or on `localhost`.
+
+The installed app opens without a connection. It saves the menus by itself, and each song works offline after it has been played once.
 
 ## Controls
 

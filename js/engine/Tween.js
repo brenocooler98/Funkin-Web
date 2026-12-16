@@ -33,6 +33,21 @@ export class TweenManager {
     return this.tween(holder, { value: to }, duration, { ...options, onUpdate: () => callback(holder.value) });
   }
 
+  curve(target, points, duration, options = {}) {
+    const [from, control, to] = points;
+    target.progress = 0;
+    return this.tween(target, { progress: 1 }, duration, {
+      ...options,
+      onUpdate: () => {
+        const t = target.progress;
+        const r = 1 - t;
+        target.x = r * r * from[0] + 2 * r * t * control[0] + t * t * to[0];
+        target.y = r * r * from[1] + 2 * r * t * control[1] + t * t * to[1];
+        options.onUpdate?.(t);
+      }
+    });
+  }
+
   cancel(target) {
     for (const item of this.items) {
       if (item.target === target) item.active = false;

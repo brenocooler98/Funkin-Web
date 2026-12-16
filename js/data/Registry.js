@@ -1,23 +1,37 @@
-import { DIFFICULTIES, LEVELS, VARIATIONS } from '../config.js';
+import { DIFFICULTIES, LEVELS, PLAYERS, VARIATIONS } from '../config.js';
 import { Assets, Paths } from '../engine/Assets.js';
+
+const BASE_VARIATIONS = ['default', 'erect'];
 
 const suffixOf = (variation) => (variation === 'default' ? '' : `-${variation}`);
 
 export class Song {
-  constructor(id, metadata) {
+  constructor(id, metadata, variations = BASE_VARIATIONS) {
     this.id = id;
     this.metadata = metadata;
     this.difficulties = [];
-    for (const [variation, data] of Object.entries(metadata)) {
-      for (const difficulty of data.playData.difficulties) {
-        if (DIFFICULTIES.includes(difficulty)) this.difficulties.push({ id: difficulty, variation });
+    for (const variation of variations) {
+      if (!metadata[variation]) continue;
+      for (const difficulty of metadata[variation].playData.difficulties) {
+        if (DIFFICULTIES.includes(difficulty) && !this.has(difficulty)) this.difficulties.push({ id: difficulty, variation });
       }
     }
     this.difficulties.sort((a, b) => DIFFICULTIES.indexOf(a.id) - DIFFICULTIES.indexOf(b.id));
   }
 
+  forPlayer(player) {
+    const owned = VARIATIONS.filter((variation) => this.metadata[variation] && player.owns(this.metadata[variation].playData.characters.player));
+    const song = new Song(this.id, this.metadata, owned);
+    return song.difficulties.length ? song : null;
+  }
+
+  saveKey(difficulty) {
+    const variation = this.variationOf(difficulty);
+    return BASE_VARIATIONS.includes(variation) ? difficulty : `${difficulty}-${variation}`;
+  }
+
   get name() {
-    return this.metadata.default.songName;
+    return this.metadata[this.difficulties[0]?.variation ?? 'default'].songName;
   }
 
   has(difficulty) {
@@ -88,7 +102,21 @@ export class Song {
   }
 }
 
+export class Player {
+  constructor(id, data, others) {
+    this.id = id;
+    this.data = data;
+    this.others = others;
+  }
+
+  owns(character) {
+    if (this.data.ownedChars.includes(character)) return true;
+    return Boolean(this.data.showUnownedChars) && !this.others.some((data) => data.ownedChars.includes(character));
+  }
+}
+
 const songs = new Map();
+let players = null;
 const levels = new Map();
 
 export const Registry = {
@@ -115,6 +143,17 @@ export const Registry = {
       levels.set(id, request);
     }
     return levels.get(id);
+  },
+
+  loadPlayers() {
+    players ??= Promise.all(PLAYERS.map((id) => Assets.json(Paths.data(`players/${id}.json`), true))).then((list) => new Map(list.map((data, index) => [PLAYERS[index], new Player(PLAYERS[index], data, list.filter((entry) => entry !== data))])));
+    players.catch(() => (players = null));
+    return players;
+  },
+
+  async playerOf(character) {
+    const list = [...(await Registry.loadPlayers()).values()];
+    return list.find((player) => player.data.ownedChars.includes(character)) ?? list.find((player) => player.owns(character));
   },
 
   loadLevels() {

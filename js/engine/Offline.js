@@ -1,5 +1,5 @@
-import { LEVELS } from '../config.js';
-import { Registry } from '../data/Registry.js';
+import { Registry, Song } from '../data/Registry.js';
+import { deathStyle, EXPLOSION } from '../play/Deaths.js';
 import { Assets, Paths } from './Assets.js';
 
 const WORKERS = 5;
@@ -9,6 +9,11 @@ const MENU_PREFIXES = [
   'preload/images/storymenu/',
   'preload/images/fonts/',
   'preload/images/transitionSwag/',
+  'preload/images/charSelect/',
+  'preload/data/players/',
+  'preload/music/stayFunky/stayFunky.',
+  'preload/sounds/CS_',
+  'preload/sounds/static loop.',
   'preload/data/levels/',
   'preload/data/stickerpacks/',
   'preload/data/ui/freeplay/',
@@ -21,23 +26,33 @@ const MENU_PREFIXES = [
   'preload/music/offsetsLoop/',
   'shared/music/freakyMenu/',
   'shared/music/offsetsLoop/',
-  ...['menuBG', 'menuBGMagenta', 'menuDesat', 'checkboxThingie', 'backButton', 'digital_numbers', 'funkay'].map((name) => `preload/images/${name}.`),
+  ...['menuBG', 'menuBGMagenta', 'menuDesat', 'checkboxThingie', 'backButton', 'digital_numbers', 'digital_numbers_pico', 'funkay'].map((name) => `preload/images/${name}.`),
   ...['fav', 'unfav', 'scrollMenu', 'confirmMenu', 'cancelMenu'].map((name) => `preload/sounds/${name}.`),
   'fonts/YoureGone-Regular.otf'
 ];
 const PLAY_PREFIXES = [
-  'preload/data/players/bf.json',
   'preload/sounds/cartoons/',
   ...['remote_click', 'tv_on', 'channel_switch'].map((name) => `preload/sounds/${name}.`),
   'shared/images/resultScreen/',
   'shared/music/results',
   'shared/music/breakfast/',
   'shared/music/breakfast.',
+  'shared/music/breakfast-pico/',
   'shared/music/gameplay/',
   'shared/sounds/gameplay/',
   'shared/sounds/missnote'
 ];
-const SKIPPED = /-pico[./]|\/ref\.png$/;
+const SKIPPED = /\/(ref|placement|charSelectTemp|bfChill|picoChill|gfChill|neneChill|randomChill)\.(png|xml)$/;
+const NAMES = { tutorial: 'Tutorial', weekend1: 'Weekend 1', sserafim: 'LE SSERAFIM' };
+const ABOT = ['abot/abotSystem', 'abot/systemEyes', 'abot/stereoBG', 'abot/aBotViz'];
+const EXTRAS = {
+  nene: ABOT,
+  'nene-christmas': ABOT,
+  'nene-dark': ['abot/dark/abotSystem', ...ABOT.slice(1)],
+  'nene-tankmen': [...ABOT, 'Nene_comboHeart'],
+  'nene-pixel': ['abotHead', 'aBotPixelBody', 'aBotPixelSpeaker', 'aBotPixelBack', 'aBotVizPixel'].map((name) => `abotPixel/${name}`),
+  'otis-speaker': [...ABOT, 'otis/muzzle-flashes/otis_flashes']
+};
 const ALL = 'all';
 
 export const MISSING_MESSAGE = 'You are offline. Download this week in Options, Offline Mode';
@@ -59,6 +74,7 @@ async function characterFiles(id) {
   const data = await Registry.character(id);
   const keys = new Set([data.assetPath, ...data.animations.map((animation) => animation.assetPath).filter(Boolean)]);
   const icon = Paths.image(`default:icons/icon-${data.healthIcon?.id ?? id}`) ?? Paths.image('default:icons/icon-face');
+  for (const extra of EXTRAS[id] ?? []) keys.add(`shared:characters/${extra}`);
   return [Paths.data(`characters/${id}.json`), icon, icon.replace(/\.png$/, '.xml'), ...[...keys].flatMap((key) => imageFiles(key))].filter(Assets.exists);
 }
 
@@ -82,6 +98,27 @@ async function stageFiles(id) {
   return { level, files: [Paths.data(`stages/${id}.json`), ...props] };
 }
 
+async function deathFiles(song, variation) {
+  const styles = [deathStyle({ metadata: song.metadata[variation] }), ...(song.id === '2hot' ? [EXPLOSION] : [])];
+  return styles.flatMap((style) => [
+    Paths.sound(`gameplay/gameover/fnf_loss_sfx${style.sound}`, style.level),
+    style.loopSound ? Paths.sound(style.loopSound, style.level) : null,
+    Paths.music(`gameplay/gameover/gameOver${style.music}`),
+    Paths.music(`gameplay/gameover/gameOverEnd${style.music}`),
+    style.start ? Paths.music(style.start) : null,
+    ...(style.toss ? imageFiles(style.toss.image) : [])
+  ]);
+}
+
+async function stageExtras(song, stage) {
+  if (stage === 'sserafim') {
+    const girls = await Promise.all(['sserafim-yunjin', 'sserafim-chaewon', 'sserafim-eunchae'].map(characterFiles));
+    return [...girls.flat(), ...listAll(['sserafim/images/', 'sserafim/sounds/'])];
+  }
+  if (stage.startsWith('philly') && song.metadata.default.playData.stage.match(/^philly(Streets|Blazin)/)) return listAll(['weekend1/images/', 'weekend1/sounds/']);
+  return [];
+}
+
 async function songFiles(song, variation) {
   const { playData } = song.metadata[variation];
   const { player, girlfriend, opponent, playerVocals, opponentVocals } = playData.characters;
@@ -96,7 +133,9 @@ async function songFiles(song, variation) {
     ...imageFiles('pauseButton'),
     ...stage.files,
     ...style,
-    ...characters.flat()
+    ...characters.flat(),
+    ...(await deathFiles(song, variation)),
+    ...(await stageExtras(song, playData.stage))
   ];
   return { level: stage.level, files: files.filter((path) => path && usable(path)) };
 }
@@ -123,7 +162,7 @@ async function weekFiles(level) {
       const needed = await songFiles(song, variation);
       add(needed.files);
       if (needed.level !== 'shared') add(listAll(['images', 'sounds', 'music'].map((folder) => `${needed.level}/${folder}/`)));
-      if (playData.stickerPack) add(await stickerFiles(playData.stickerPack));
+      add(await stickerFiles(playData.stickerPack ?? (await Registry.playerOf(playData.characters.player)).data.stickerPack));
       const chart = await Assets.json(Paths.data(`songs/${id}/${id}-chart${variation === 'default' ? '' : `-${variation}`}.json`));
       add(chart.events.filter((event) => event.e === 'SetHealthIcon').flatMap((event) => imageFiles(`default:icons/icon-${event.v.id}`)));
     }
@@ -155,7 +194,7 @@ export const Offline = {
     if (Offline.packs.length) return;
     Offline.preparing ??= (async () => {
       const levels = await Registry.loadLevels();
-      const weeks = await Promise.all(levels.map(async (level, index) => ({ id: level.id, name: index ? `Week ${index}` : 'Tutorial', songs: level.songs, files: await weekFiles(level) })));
+      const weeks = await Promise.all(levels.map(async (level, index) => ({ id: level.id, name: NAMES[level.id] ?? `Week ${index}`, songs: level.songs, files: await weekFiles(level) })));
       const files = [...new Set(weeks.flatMap((week) => week.files))];
       Offline.packs = [{ id: ALL, name: 'All weeks', songs: [], files }, ...weeks];
     })().finally(() => (Offline.preparing = null));
@@ -245,12 +284,12 @@ export const Offline = {
     }
   },
 
-  async canPlay(ids, difficulty) {
+  async canPlay(list, difficulty) {
     if (navigator.onLine || !Assets.cacheable) return true;
     try {
       const saved = await Assets.saved();
-      for (const id of ids) {
-        const song = await Registry.loadSong(id);
+      for (const entry of list) {
+        const song = entry instanceof Song ? entry : await Registry.loadSong(entry);
         const { files } = await songFiles(song, song.variationOf(difficulty));
         if (!files.every((path) => saved.has(path))) return false;
       }

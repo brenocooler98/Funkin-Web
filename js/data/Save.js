@@ -42,10 +42,12 @@ export const Save = {
   songs: stored.songs ?? {},
   levels: stored.levels ?? {},
   favorites: stored.favorites ?? [],
+  character: stored.character ?? 'bf',
+  seenCharSelect: stored.seenCharSelect ?? false,
 
   flush() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ options: Save.options, binds: Save.binds, songs: Save.songs, levels: Save.levels, favorites: Save.favorites }));
+      localStorage.setItem(KEY, JSON.stringify({ options: Save.options, binds: Save.binds, songs: Save.songs, levels: Save.levels, favorites: Save.favorites, character: Save.character, seenCharSelect: Save.seenCharSelect }));
     } catch {
       return false;
     }
@@ -99,6 +101,8 @@ export const Save = {
     Save.songs = {};
     Save.levels = {};
     Save.favorites = [];
+    Save.character = 'bf';
+    Save.seenCharSelect = false;
     Save.flush();
   }
 };

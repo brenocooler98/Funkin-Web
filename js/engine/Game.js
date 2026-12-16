@@ -1,5 +1,6 @@
 import { HEIGHT, WIDTH } from '../config.js';
 import { Save } from '../data/Save.js';
+import { Camera } from './Camera.js';
 import { Ease } from './Ease.js';
 import { Display } from './Display.js';
 import { Input } from './Input.js';
@@ -14,6 +15,7 @@ const MAX_PIXELS = 1920;
 
 class GameManager {
   constructor() {
+    this.hud = new Camera();
     this.state = null;
     this.loader = null;
     this.switching = false;

@@ -26,9 +26,11 @@ export const PlayLauncher = {
     return Game.switchState(new ResultState(params));
   },
 
-  leave(params) {
+  async leave(params) {
     const { song, story, difficulty } = params;
     const next = story ? new StoryMenuState(story.level, difficulty) : new FreeplayState(song.id, difficulty, { skipIntro: true });
-    return Game.switchWithStickers(next, song.stickerPackOf(difficulty));
+    const { player } = song.metadata[song.variationOf(difficulty)].playData.characters;
+    const pack = song.stickerPackOf(difficulty) ?? (await Registry.playerOf(player))?.data.stickerPack;
+    return Game.switchWithStickers(next, pack);
   }
 };

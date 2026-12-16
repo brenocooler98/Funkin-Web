@@ -7,6 +7,9 @@ export class Camera {
     this.alpha = 1;
     this.target = null;
     this.followLerp = 0.04;
+    this.shakeTime = 0;
+    this.shakeIntensity = 0;
+    this.shakeOffset = { x: 0, y: 0 };
     this.cover = { color: 0x000000, alpha: 0 };
     this.coverRate = 0;
     this.coverTarget = 0;
@@ -14,7 +17,7 @@ export class Camera {
   }
 
   get matrix() {
-    return [this.zoom, 0, 0, this.zoom, (WIDTH / 2) * (1 - this.zoom), (HEIGHT / 2) * (1 - this.zoom)];
+    return [this.zoom, 0, 0, this.zoom, (WIDTH / 2) * (1 - this.zoom) + this.shakeOffset.x, (HEIGHT / 2) * (1 - this.zoom) + this.shakeOffset.y];
   }
 
   follow(target, followLerp = 0.04) {
@@ -25,6 +28,11 @@ export class Camera {
   focusOn(point) {
     this.scroll.x = point.x - WIDTH / 2;
     this.scroll.y = point.y - HEIGHT / 2;
+  }
+
+  shake(intensity, duration) {
+    this.shakeIntensity = intensity;
+    this.shakeTime = duration;
   }
 
   flash(color, duration) {
@@ -50,6 +58,12 @@ export class Camera {
   }
 
   update(elapsed) {
+    if (this.shakeTime > 0) {
+      this.shakeTime -= elapsed;
+      const active = this.shakeTime > 0 ? this.shakeIntensity * this.zoom : 0;
+      this.shakeOffset.x = (Math.random() * 2 - 1) * active * WIDTH;
+      this.shakeOffset.y = (Math.random() * 2 - 1) * active * HEIGHT;
+    }
     if (this.target) {
       const ratio = 1 - (1 - this.followLerp) ** (elapsed * 60);
       this.scroll.x += (this.target.x - WIDTH / 2 - this.scroll.x) * ratio;

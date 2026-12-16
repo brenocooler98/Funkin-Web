@@ -1,12 +1,14 @@
 import { HEIGHT, LEVELS, WIDTH } from '../config.js';
 import { Registry } from '../data/Registry.js';
 import { Save } from '../data/Save.js';
-import { Assets } from '../engine/Assets.js';
+import { Assets, Paths } from '../engine/Assets.js';
+import { BlueFade } from '../engine/BlueFade.js';
 import { Ease } from '../engine/Ease.js';
 import { Frames } from '../engine/Frames.js';
 import { Game } from '../engine/Game.js';
 import { Haptics } from '../engine/Haptics.js';
 import { Input } from '../engine/Input.js';
+import { translate } from '../engine/Matrix.js';
 import { randomFloat, randomInt, smoothLerp, wrap } from '../engine/MathUtil.js';
 import { MISSING_MESSAGE, Offline } from '../engine/Offline.js';
 import { Music, Sound, SoundEffects } from '../engine/Sound.js';
@@ -15,13 +17,15 @@ import { AtlasText, Text } from '../engine/Text.js';
 import { Toast } from '../engine/Toast.js';
 import { BackButton } from './BackButton.js';
 import { MenuState, MENU_BPM } from './MenuState.js';
+import { keyName } from './options/ControlsMenu.js';
 import { AlbumRoll } from './freeplay/AlbumRoll.js';
 import { BackingCard, CARD_SHEETS } from './freeplay/BackingCard.js';
 import { Capsule, CAPSULE_SHEETS, iconPath } from './freeplay/Capsule.js';
 import { DifficultyDots } from './freeplay/DifficultyDots.js';
 import { FreeplayDJ } from './freeplay/FreeplayDJ.js';
 import { LetterSort } from './freeplay/LetterSort.js';
-import { clipped, DIGITS, EDGE, imageShape, ROOT, sheetOf, WHITE_TINT } from './freeplay/shared.js';
+import { PicoCard } from './freeplay/PicoCard.js';
+import { clipped, DIGITS, EDGE, GRADIENT, imageShape, ROOT, sheetOf, styleSheet, WHITE_TINT } from './freeplay/shared.js';
 
 const ORDER = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 const PREVIEW_DELAY = 0.6;
@@ -29,25 +33,33 @@ const PREVIEW_VOLUME = 0.7;
 const TICK = 1 / 24;
 const DIFFICULTY_X = 90;
 const LONG_PRESS = 500;
-const CONFIRM_DELAY = 1.1;
 const LEAVE_TIME = 0.5;
-const SCORE_SHEET = 'preload/images/digital_numbers.png';
-const SHEETS = ['freeplaySelector/freeplaySelector', 'highscore', 'clearBox', 'freeplayBGweek1-bf', ...CARD_SHEETS, ...CAPSULE_SHEETS];
+const SWITCH_TIME = 0.8;
+const RETURN_TIME = 0.96;
+const DJ_AREA = { left: 10, right: 360, top: 230, bottom: 710 };
+const CARDS = { pico: PicoCard };
+const SHEETS = ['highscore', 'clearBox', ...CARD_SHEETS, ...CAPSULE_SHEETS];
 
 const remembered = { song: null, difficulty: 'normal' };
 
 export class FreeplayState extends MenuState {
-  constructor(song = null, difficulty = null, { skipIntro = false } = {}) {
+  constructor(song = null, difficulty = null, { skipIntro = false, fromCharSelect = false } = {}) {
     super();
-    this.skipIntro = skipIntro;
+    this.skipIntro = skipIntro || fromCharSelect;
+    this.fromCharSelect = fromCharSelect;
     if (song) remembered.song = song;
     if (difficulty) remembered.difficulty = difficulty;
   }
 
   async load() {
     const levels = await Promise.all(LEVELS.map(Registry.loadLevel));
-    const entries = levels.flatMap((level) => level.songs.map((id) => ({ id, level: level.id })));
-    this.entries = await Promise.all(entries.map(async ({ id, level }) => ({ level, song: await Registry.loadSong(id) })));
+    const players = await Registry.loadPlayers();
+    this.player = players.get(Save.character) ?? players.get('bf');
+    this.style = await Assets.json(Paths.data(`ui/freeplay/styles/${this.player.data.freeplayStyle}.json`), true);
+    this.Card = CARDS[this.player.id] ?? BackingCard;
+    const listed = levels.flatMap((level) => level.songs.map((id) => ({ id, level: level.id, label: level.capsule?.name ?? null })));
+    const entries = await Promise.all(listed.map(async ({ id, ...entry }) => ({ ...entry, song: (await Registry.loadSong(id)).forPlayer(this.player) })));
+    this.entries = entries.filter(({ song }) => song);
     const variants = this.entries.flatMap(({ song }) => song.difficulties.map(({ id }) => ({ song, id })));
     this.difficulties = ORDER.filter((id) => variants.some((entry) => entry.id === id));
     const icons = new Set(variants.map(({ song, id }) => iconPath(song.opponentOf(id))).filter(Boolean));
@@ -56,12 +68,13 @@ export class FreeplayState extends MenuState {
       ...SHEETS.map((name) => Frames.auto(`${ROOT}${name}.png`, true)),
       ...this.difficulties.map((id) => Frames.auto(`${ROOT}freeplay${id}.png`, true)),
       ...[...icons].map((path) => Frames.auto(path, true)),
-      Frames.sparrow(SCORE_SHEET, true),
+      ...[this.style.bgAsset, this.style.selectorAsset, this.style.numbersAsset, this.style.capsuleAsset].map((asset) => Frames.auto(`preload/images/${asset}.png`, true)),
+      Assets.image(GRADIENT, true),
       Assets.custom('font:YoureGone', () => Assets.font('YoureGone', 'fonts/YoureGone-Regular.otf').then(() => true), true),
       SoundEffects.preload(['fav', 'unfav'], null, true),
       AlbumRoll.load([...albums]),
-      BackingCard.load(),
-      FreeplayDJ.load(),
+      this.Card.load(),
+      FreeplayDJ.load(this.player),
       LetterSort.load(),
       BackButton.load()
     ]);
@@ -69,11 +82,18 @@ export class FreeplayState extends MenuState {
 
   create() {
     if (!this.difficulties.includes(remembered.difficulty)) remembered.difficulty = 'normal';
-    this.card = new BackingCard(this.tweens);
-    this.dj = new FreeplayDJ();
+    this.card = new this.Card(this.tweens);
+    this.dj = new FreeplayDJ(this.player);
     this.djShift = { x: 0 };
+    this.rise = { amount: 0 };
+    this.fade = new BlueFade();
+    this.gradient = { y: HEIGHT };
+    this.hint = new Text(592, 18, '', 32, { font: '5by7', color: '#5f5f5f', align: 'center' });
+    this.hintShift = { y: 0 };
+    this.hintTime = 0;
+    this.switching = false;
     this.background = new Sprite();
-    this.background.setSheet(sheetOf('freeplayBGweek1-bf'));
+    this.background.setSheet(styleSheet(this.style.bgAsset));
     this.background.setGraphicSize(0, HEIGHT + 1);
     this.background.updateHitbox();
     this.slide = { x: WIDTH };
@@ -85,7 +105,7 @@ export class FreeplayState extends MenuState {
     this.difficultyShift = { x: -300 - DIFFICULTY_X };
     this.selectors = [20, 325].map((x, index) => {
       const sprite = new Sprite(x, 70);
-      sprite.setSheet(sheetOf('freeplaySelector/freeplaySelector'));
+      sprite.setSheet(styleSheet(this.style.selectorAsset));
       sprite.animation.addByPrefix('shine', 'arrow pointer loop', { looped: true });
       sprite.animation.play('shine');
       sprite.updateHitbox();
@@ -106,7 +126,7 @@ export class FreeplayState extends MenuState {
     this.completion = new AtlasText(WIDTH - 95, 87, '0', 'freeplay-clear');
     this.scoreDigits = Array.from({ length: 7 }, (_, index) => {
       const sprite = new Sprite(WIDTH - 353 + index * 45, 120);
-      sprite.setSheet(Assets.get(`frames:${SCORE_SHEET}`));
+      sprite.setSheet(styleSheet(this.style.numbersAsset));
       DIGITS.forEach((name, digit) => sprite.animation.addByPrefix(String(digit), `${name} DIGITAL`));
       sprite.setScale(0.4);
       return sprite;
@@ -126,6 +146,7 @@ export class FreeplayState extends MenuState {
     this.playMenuMusic();
     if (this.skipIntro) this.finishIntro(true);
     else this.playIntro();
+    if (this.fromCharSelect) this.arrive();
   }
 
   buildDifficulty(id) {
@@ -146,6 +167,8 @@ export class FreeplayState extends MenuState {
     this.card.slideIn();
     this.tweens.tween(this.slide, { x: 0 }, 0.7, { ease: Ease.quintOut });
     this.tweens.tween(this.bar, { y: 0 }, 0.3, { ease: Ease.quartOut });
+    this.hintShift.y = -100;
+    this.tweens.tween(this.hintShift, { y: 0 }, 0.8, { ease: Ease.quartOut });
     this.dj.onIntroDone = () => this.finishIntro(false);
   }
 
@@ -204,7 +227,7 @@ export class FreeplayState extends MenuState {
 
   buildList() {
     const entries = this.filtered();
-    this.capsules = [new Capsule(null), ...entries.map((entry) => new Capsule(entry))];
+    this.capsules = [new Capsule(null, this.style), ...entries.map((entry) => new Capsule(entry, this.style))];
     for (const capsule of this.capsules) capsule.refresh(remembered.difficulty);
     this.selected = this.closestSong(entries) + 1;
     this.select(0);
@@ -245,7 +268,7 @@ export class FreeplayState extends MenuState {
 
   showSong(song, previous = remembered.difficulty) {
     const { difficulty } = remembered;
-    const record = song && Save.song(song.id, difficulty);
+    const record = song && Save.song(song.id, song.saveKey(difficulty));
     this.score = record?.score ?? 0;
     this.completionValue = Math.floor((record?.completion ?? 0) * 100);
     this.dots.refresh(difficulty, previous, song);
@@ -334,7 +357,7 @@ export class FreeplayState extends MenuState {
   async selectRandom() {
     this.chosen = true;
     const { difficulty } = remembered;
-    const playable = await Promise.all(this.capsules.map(({ song }) => (song ? Offline.canPlay([song.id], difficulty) : false)));
+    const playable = await Promise.all(this.capsules.map(({ song }) => (song ? Offline.canPlay([song], difficulty) : false)));
     const options = playable.flatMap((ready, index) => (ready ? [index] : []));
     if (!options.length) {
       this.refuse();
@@ -354,7 +377,7 @@ export class FreeplayState extends MenuState {
     }
     const { song } = this.current;
     this.chosen = true;
-    if (!(await Offline.canPlay([song.id], remembered.difficulty))) {
+    if (!(await Offline.canPlay([song], remembered.difficulty))) {
       this.refuse();
       return;
     }
@@ -364,17 +387,10 @@ export class FreeplayState extends MenuState {
     this.current.confirm();
     this.card.confirm();
     this.dots.hide();
-    this.light.value = 0.659;
-    this.tweens.cancel(this.light);
-    this.tweens.tween(this.light, { value: 0.392 }, 0.33, {
-      onComplete: () => {
-        this.light.value = 0.804;
-        this.tweens.tween(this.light, { value: 0.333 }, 2, { ease: Ease.expoOut });
-      }
-    });
+    this.card.lightUp(this.light);
     this.tweens.timer(0.5, () => Haptics.menu(60));
     const { PlayLauncher } = await import('../play/PlayLauncher.js');
-    this.tweens.timer(CONFIRM_DELAY, () => PlayLauncher.freeplay(song, remembered.difficulty));
+    this.tweens.timer(this.style.startDelay, () => PlayLauncher.freeplay(song, remembered.difficulty));
   }
 
   async leave() {
@@ -394,9 +410,64 @@ export class FreeplayState extends MenuState {
     move(this.letters.offset, { y: -175 }, 0.3);
     move(this.scoreShift, { x: 430 }, 0.3);
     move(this.bar, { y: -64 }, 0.2);
+    move(this.hintShift, { y: -100 }, 0.2);
     for (const capsule of this.capsules) capsule.jumpOut();
     const { MainMenuState } = await import('./MainMenuState.js');
     this.tweens.timer(LEAVE_TIME, () => Game.switchState(new MainMenuState(), { instant: true }));
+  }
+
+  arrive() {
+    this.chosen = true;
+    this.rise.amount = 1;
+    this.fade.value = 0;
+    this.gradient.y = 0;
+    this.tweens.tween(this.rise, { amount: 0 }, RETURN_TIME, { ease: Ease.expoOut, onComplete: () => (this.chosen = false) });
+    this.tweens.tween(this.gradient, { y: HEIGHT }, 1.8, { ease: Ease.expoOut });
+    this.tweens.tween(this.fade, { value: 1 }, SWITCH_TIME, { ease: Ease.quadIn });
+  }
+
+  openCharSelect() {
+    this.chosen = true;
+    SoundEffects.play('confirmMenu', 0.7);
+    Haptics.menu(25);
+    this.dj.toCharSelect();
+    this.tweens.timer(this.player.data.freeplayDJ.charSelect?.transitionDelay ?? 0.25, () => this.switchCharacter());
+  }
+
+  switchCharacter() {
+    this.switching = true;
+    this.dots.hide();
+    this.card.enterCharSelect();
+    for (const capsule of this.capsules) capsule.settle();
+    this.tweens.tween(this.back, { alpha: 0 }, 0.4, { ease: Ease.quadOut });
+    this.tweens.tween(this.rise, { amount: 1 }, SWITCH_TIME, { ease: Ease.backIn });
+    this.tweens.tween(this.gradient, { y: 0 }, SWITCH_TIME, { ease: Ease.backIn });
+    this.tweens.tween(this.fade, { value: 0 }, SWITCH_TIME, { ease: Ease.quadIn });
+    const music = this.preview ?? Music.current;
+    if (music) this.tweens.tween(music, { volume: 0 }, 0.9);
+    this.tweens.timer(0.9, async () => {
+      const { CharSelectState } = await import('./CharSelectState.js');
+      Music.stop();
+      Game.switchState(new CharSelectState(), { instant: true });
+    });
+  }
+
+  get djTapped() {
+    const { left, right, top, bottom } = DJ_AREA;
+    return Input.taps.some(({ x, y }) => x >= left && x <= right && y >= top && y <= bottom);
+  }
+
+  updateHint(elapsed) {
+    this.hintTime += elapsed * 2;
+    this.hint.alpha = 0.3 + (0.6 * (Math.sin(this.hintTime) + 1)) / 2;
+    const key = Save.binds.freeplayCharSelect.find(Boolean);
+    this.hint.text = Input.touch || !key ? 'Tap the DJ to change characters' : `Press [ ${keyName(key)} ] to change characters`;
+  }
+
+  lift(distance) {
+    const { camera } = this;
+    const shift = distance * this.rise.amount;
+    return shift ? Object.create(camera, { matrix: { value: translate(camera.matrix, 0, shift) } }) : camera;
   }
 
   updateScore(elapsed) {
@@ -415,7 +486,7 @@ export class FreeplayState extends MenuState {
   }
 
   update(elapsed) {
-    if (this.preview) {
+    if (this.preview && !this.switching) {
       this.conductor.update(this.preview.time);
       const volume = PREVIEW_VOLUME * this.dj.musicVolume;
       const step = elapsed * PREVIEW_VOLUME;
@@ -429,6 +500,7 @@ export class FreeplayState extends MenuState {
       this.highscoreTimer = randomFloat(20, 60);
     }
     this.updateScore(elapsed);
+    this.updateHint(elapsed);
     if (this.chosen) return;
     if (this.previewTimer > 0) {
       this.previewTimer -= elapsed;
@@ -445,6 +517,10 @@ export class FreeplayState extends MenuState {
     if (!this.introDone) return;
     if (Input.presses.length || Input.wheel) this.dj.resetIdle();
     if (this.letters.handle()) return;
+    if (Input.justPressed('freeplayCharSelect') || this.djTapped) {
+      this.openCharSelect();
+      return;
+    }
     const held = Input.longPress(LONG_PRESS, (point) => this.current.overlaps(point));
     if ((held || Input.justPressed('freeplayFavorite')) && this.current.song) {
       Haptics.menu(20);
@@ -466,17 +542,17 @@ export class FreeplayState extends MenuState {
     else if (tapped >= 0) this.select(tapped - this.selected);
   }
 
-  drawShifted(members, shift, renderer) {
+  drawShifted(members, shift, renderer, camera = this.camera) {
     for (const member of members) {
       const { x } = member;
       member.x = x + shift;
-      member.draw(renderer, this.camera);
+      member.draw(renderer, camera);
       member.x = x;
     }
   }
 
   drawBackground(renderer) {
-    const { camera } = this;
+    const camera = this.lift(-100);
     clipped(renderer, camera, imageShape(this.slide.x), () => {
       if (this.light.value > 0) {
         this.background.x = EDGE - 6 + this.slide.x;
@@ -488,25 +564,34 @@ export class FreeplayState extends MenuState {
 
   draw(renderer) {
     const { camera } = this;
+    const lift = (distance) => this.lift(distance);
     renderer.fill(0x000000, 1);
-    this.card.draw(renderer, camera);
-    this.drawShifted([this.dj], this.djShift.x, renderer);
-    this.drawShifted(this.difficultySprites.values(), this.difficultyShift.x, renderer);
+    this.card.draw(renderer, camera, lift);
+    this.drawShifted([this.dj], this.djShift.x, renderer, lift(-175));
+    this.drawShifted(this.difficultySprites.values(), this.difficultyShift.x, renderer, lift(-270));
     this.dots.draw(renderer, camera);
     this.drawBackground(renderer);
-    for (const capsule of this.capsules) capsule.draw(renderer, camera);
-    this.album.draw(renderer, camera);
-    if (this.infoVisible) this.drawShifted([this.highscore, ...this.scoreDigits, this.clear, this.completion], this.scoreShift.x, renderer);
-    this.letters.draw(renderer, camera);
-    if (this.introDone) this.drawShifted(this.selectors, this.selectorShift.x, renderer);
-    renderer.rect(camera.matrix, WIDTH, Math.max(0, 64 + this.bar.y), 0x000000);
+    for (const capsule of this.capsules) capsule.draw(renderer, lift(-250));
+    this.album.draw(renderer, lift(-175));
+    if (this.infoVisible) this.drawShifted([this.highscore, ...this.scoreDigits, this.clear, this.completion], this.scoreShift.x, renderer, lift(-270));
+    this.letters.draw(renderer, lift(-270));
+    if (this.introDone) this.drawShifted(this.selectors, this.selectorShift.x, renderer, lift(-270));
+    const top = lift(-300);
+    renderer.rect(top.matrix, WIDTH, Math.max(0, 64 + this.bar.y), 0x000000);
     if (this.infoVisible) {
       for (const text of [this.header, this.ost]) {
         text.y = 10 + this.bar.y;
-        text.draw(renderer, camera);
+        text.draw(renderer, top);
       }
     }
+    this.hint.y = 18 + this.hintShift.y;
+    this.hint.draw(renderer, top);
     this.back.draw(renderer, camera);
+    this.fade.draw(renderer);
+    if (this.gradient.y < HEIGHT) {
+      const gradient = Assets.get(GRADIENT);
+      renderer.draw(gradient, 0, 0, gradient.width, gradient.height, [WIDTH / gradient.width, 0, 0, 1, 0, this.gradient.y]);
+    }
     camera.drawCover(renderer);
   }
 

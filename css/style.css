@@ -56,16 +56,6 @@ body {
   display: none;
 }
 
-#boot-icon {
-  width: clamp(64px, 22cqh, 160px);
-  height: auto;
-}
-
-#boot h1 {
-  font-size: clamp(28px, min(8cqw, 14cqh), 80px);
-  letter-spacing: 2px;
-}
-
 #boot-status {
   max-width: 640px;
   font-size: 18px;
@@ -87,18 +77,6 @@ body {
   background: #fff;
   color: #000;
   outline: none;
-}
-
-#boot #boot-install {
-  border-color: #35d6f5;
-  color: #35d6f5;
-  font-size: 18px;
-}
-
-#boot #boot-install:hover,
-#boot #boot-install:focus-visible {
-  background: #35d6f5;
-  color: #000;
 }
 
 #boot button[hidden] {

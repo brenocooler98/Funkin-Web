@@ -7,17 +7,17 @@ import { SoundEffects } from '../../engine/Sound.js';
 import { Sprite } from '../../engine/Sprite.js';
 import { Text } from '../../engine/Text.js';
 import { CapsuleText } from './CapsuleText.js';
-import { DIGITS, ROOT, sheetOf } from './shared.js';
+import { DIGITS, ROOT, sheetOf, styleSheet } from './shared.js';
 
 const SCALE = 0.8;
 const TICK = 1 / 24;
 const STRETCH = [1.7, 1.8, 0.85, 0.85, 0.97, 0.97, 1];
 const JUMP_OUT = [0.245, 0.75, 0.98, 0.98, 1.2];
+const ICON_ORIGINS = { 'parents-christmas': 140, 'sserafim-kazuha': 195 };
 const CLIPS = [290, 245, 210];
 const RANKS = { shit: 'LOSS rank0', good: 'GOOD rank0', great: 'GREAT rank0', excellent: 'EXCELLENT rank0', perfect: 'PERFECT rank0', perfectGold: 'PERFECT rank GOLD' };
 
 export const CAPSULE_SHEETS = [
-  'freeplayCapsule/capsule/freeplayCapsule',
   'freeplayCapsule/bignumbers',
   'freeplayCapsule/smallnumbers',
   'freeplayCapsule/bpmtext',
@@ -60,7 +60,7 @@ class Digit extends Sprite {
 }
 
 export class Capsule {
-  constructor(entry) {
+  constructor(entry, style) {
     this.song = entry?.song ?? null;
     this.x = WIDTH;
     this.y = 0;
@@ -71,19 +71,19 @@ export class Capsule {
     this.jump = null;
     this.jumpTime = 0;
     this.back = new Sprite();
-    this.back.setSheet(sheetOf('freeplayCapsule/capsule/freeplayCapsule'));
+    this.back.setSheet(styleSheet(style.capsuleAsset));
     this.back.animation.addByPrefix('selected', 'mp3 capsule w backing0', { looped: true });
     this.back.animation.addByPrefix('unselected', 'mp3 capsule w backing NOT SELECTED', { looped: true });
     this.back.animation.play('unselected');
     this.back.setScale(SCALE);
     this.height = this.back.frameHeight * SCALE;
     this.width = this.back.frameWidth;
-    this.title = new CapsuleText(this.song ? this.song.name : 'Random');
+    this.title = new CapsuleText(this.song ? this.song.name : 'Random', style.capsuleTextColors[0]);
     this.bpmLabel = new Sprite().setSheet(sheetOf('freeplayCapsule/bpmtext')).setScale(0.9);
     this.ratingLabel = new Sprite().setSheet(sheetOf('freeplayCapsule/difficultytext')).setScale(0.9);
     this.rating = [0, 1].map((index) => new Digit('freeplayCapsule/bignumbers', 466 + index * 30, 32));
     this.bpm = [0, 1, 2].map((index) => new Digit('freeplayCapsule/smallnumbers', 185 + index * 11, 88.5));
-    this.week = entry ? new Text(0, 0, levelTitle(entry.level), 18, { font: 'YoureGone', color: '#21242e' }) : null;
+    this.week = entry ? new Text(0, 0, entry.label ?? levelTitle(entry.level), 18, { font: 'YoureGone', color: '#21242e' }) : null;
     this.icon = null;
     this.rank = new Sprite().setSheet(sheetOf('rankbadges'));
     for (const [name, prefix] of Object.entries(RANKS)) this.rank.animation.addByPrefix(name, prefix);
@@ -117,7 +117,7 @@ export class Capsule {
       if (name === 'confirm') icon.animation.play('confirm-hold');
     };
     icon.animation.play('idle');
-    icon.origin.x = character === 'parents-christmas' ? 140 : 100;
+    icon.origin.x = ICON_ORIGINS[character] ?? 100;
     icon.smooth = false;
     this.icon = icon;
   }
@@ -132,7 +132,7 @@ export class Capsule {
     this.rating[0].value = Math.floor(rating / 10) % 10;
     this.rating[1].value = rating % 10;
     this.setBpm(song.bpmOf(difficulty));
-    const rank = Save.song(song.id, difficulty)?.rank;
+    const rank = Save.song(song.id, song.saveKey(difficulty))?.rank;
     this.rank.visible = Boolean(rank);
     if (rank) {
       this.rank.animation.play(rank, true);

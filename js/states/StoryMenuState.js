@@ -26,6 +26,10 @@ const difficultyPath = (id) => `preload/images/storymenu/difficulties/${id}.png`
 
 const remembered = { level: 'tutorial', difficulty: 'normal' };
 
+const LINE_LIMIT = 22;
+
+const trackName = (name) => (name.length > LINE_LIMIT ? name.replaceAll(' (', '\n(') : name);
+
 export class StoryMenuState extends MenuState {
   constructor(level = null, difficulty = null) {
     super();
@@ -97,7 +101,7 @@ export class StoryMenuState extends MenuState {
     remembered.level = level.id;
     this.titles.forEach((title, index) => (title.alpha = index === this.index ? 1 : 0.6));
     this.nameText.text = level.name;
-    this.tracks.text = `TRACKS\n\n${level.songs.map((id) => this.songNames.get(id)).join('\n')}`;
+    this.tracks.text = `TRACKS\n\n${level.songs.map((id) => trackName(this.songNames.get(id))).join('\n')}`;
     const color = parseColor(level.background);
     const target = { r: (color >> 16) & 255, g: (color >> 8) & 255, b: color & 255 };
     this.tweens.cancel(this.bannerColor);

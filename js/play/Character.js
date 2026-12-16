@@ -38,9 +38,9 @@ export class Character extends Bopper {
     this.isHolding = () => false;
   }
 
-  static async load(id) {
+  static async load(id, Type = Character) {
     const data = await Registry.character(id);
-    const character = new Character(id, data);
+    const character = new Type(id, data);
     const renderType = data.renderType ?? 'sparrow';
     const paths = [...new Set([data.assetPath, ...data.animations.map((animation) => animation.assetPath).filter(Boolean)])];
     const sources = new Map();
@@ -64,6 +64,16 @@ export class Character extends Bopper {
     character.updateHitbox();
     return character;
   }
+
+  async loadExtras() {}
+
+  attach() {}
+
+  songStart() {}
+
+  songEvent() {}
+
+  noteEvent() {}
 
   get iconData() {
     const icon = this.data.healthIcon ?? {};
@@ -137,6 +147,10 @@ export class Character extends Bopper {
     if (note.kind === 'censor') return this.sing(note.direction, false, 'censor');
     if (note.kind && this.animation.has(note.kind)) return this.special(note.kind);
     this.sing(note.direction);
+  }
+
+  miss(note) {
+    this.sing(note.direction, true);
   }
 
   comboReached(count) {

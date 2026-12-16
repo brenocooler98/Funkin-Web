@@ -23,7 +23,8 @@ export const DEFAULT_BINDS = {
   freeplayRight: ['KeyE', null],
   freeplayFavorite: ['KeyF', null],
   freeplayTop: ['Home', null],
-  freeplayBottom: ['End', null]
+  freeplayBottom: ['End', null],
+  freeplayCharSelect: ['Tab', null]
 };
 
 const FIXED_BINDS = {

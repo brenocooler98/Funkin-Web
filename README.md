@@ -7,7 +7,9 @@ It reads the same data files as the original game (characters, stages, note styl
 ## What is included
 
 - Title screen, Story Mode, Freeplay, Options, Credits and Results
-- Tutorial and Weeks 1 to 7, with the Easy, Normal, Hard, Erect and Nightmare charts
+- Tutorial, Weeks 1 to 7, Weekend 1 and the LE SSERAFIM collab, with the Easy, Normal, Hard, Erect and Nightmare charts
+- Character Select with Boyfriend and Pico, each with their own Freeplay, results and game over
+- The Pico mixes and the Boyfriend mixes
 - Keyboard and touch controls, always in landscape, even when the phone is held upright
 - The original Freeplay: albums, difficulty stars, song filters, favorites, ranks and the idle DJ scenes
 - The sticker transition when leaving a song
@@ -16,7 +18,7 @@ It reads the same data files as the original game (characters, stages, note styl
 - Offline mode: download single weeks or the whole game from the Options menu
 - Scores and ranks saved in the browser
 
-Not included yet: Weekend 1, the Pico mixes, character select, the rank animation in Freeplay, cutscenes, dialogue and the chart editor.
+Not included yet: the rank animation in Freeplay, cutscenes, dialogue and the chart editor.
 
 ## Run it
 
@@ -32,7 +34,7 @@ To publish it, open the repository settings, go to Pages and deploy the `main` b
 
 ## Install as an app
 
-Open the published site and choose Install App on the first screen or in Options. On iPhone and iPad, open the Share menu and tap Add to Home Screen. Browsers only allow this over HTTPS or on `localhost`.
+Open the published site and choose Install App in Options. On iPhone and iPad, open the Share menu and tap Add to Home Screen. Browsers only allow this over HTTPS or on `localhost`.
 
 The installed app opens without a connection. It saves the menus by itself. To play songs offline, open Options, Offline Mode and download the weeks you want. Selecting a downloaded week removes it.
 
@@ -48,7 +50,7 @@ The installed app opens without a connection. It saves the menus by itself. To p
 | Fullscreen | F11 | |
 | Debug display | F3 | |
 
-In Freeplay, `Q` and `E` change the song filter and `F` marks a favorite. On touch, tap the letters and hold the selected song.
+In Freeplay, `Q` and `E` change the song filter `F` marks a favorite and `Tab` opens Character Select. On touch, tap the letters, hold the selected song and tap the DJ.
 
 Every key can be changed in Options, Controls.
 
@@ -72,6 +74,8 @@ git clone https://github.com/FunkinCrew/Funkin.assets assets
 | `js/data` | Save data, songs, levels and characters |
 | `js/play` | Gameplay, strumlines, characters, events |
 | `js/play/stages` | Scripted behaviour of each stage |
+| `js/play/characters` | Scripted behaviour of each character |
+| `js/play/songs` | Scripted behaviour of each song |
 | `js/states` | Menus, loading and results |
 
 ## Credits

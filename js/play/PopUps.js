@@ -9,9 +9,12 @@ export class PopUps extends Group {
     this.style = style;
     this.conductor = conductor;
     this.tweens = tweens;
+    this.shift = [0, 0];
   }
 
   fade(sprite, startDelay) {
+    sprite.x += this.shift[0];
+    sprite.y += this.shift[1];
     this.add(sprite);
     this.tweens.tween(sprite, { alpha: 0 }, 0.2, {
       startDelay,

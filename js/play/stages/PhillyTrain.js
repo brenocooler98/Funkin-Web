@@ -54,6 +54,7 @@ export class PhillyTrain extends StageScript {
     if (this.train.time >= TRAIN_TIME || !this.train.buffer) {
       this.started = true;
       if (this.gf?.animation.has('hairBlow')) this.gf.playAnimation('hairBlow');
+      else if (this.gf) this.gf.windy = true;
     }
     if (!this.started) return;
     const train = this.prop('train');
@@ -68,6 +69,7 @@ export class PhillyTrain extends StageScript {
 
   reset() {
     if (this.started && this.gf?.animation.has('hairFall')) this.gf.playAnimation('hairFall');
+    if (this.gf) this.gf.windy = false;
     const train = this.prop('train');
     if (train) train.x = WIDTH + 200;
     this.moving = false;

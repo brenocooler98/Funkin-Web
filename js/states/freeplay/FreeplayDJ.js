@@ -3,21 +3,20 @@ import { Assets } from '../../engine/Assets.js';
 import { randomFloat, randomInt } from '../../engine/MathUtil.js';
 import { Sound, SoundEffects } from '../../engine/Sound.js';
 import { Sprite } from '../../engine/Sprite.js';
-import { ROOT } from './shared.js';
 
-const ATLAS = `${ROOT}freeplay-boyfriend`;
 const TV_SYMBOL = 'Boyfriend DJ watchin tv OG';
 const TV_SOUNDS = ['remote_click', 'tv_on', 'channel_switch'];
 const EGG_PERIOD = 60;
 const CARTOON_PERIOD = 120;
-const ANIMATIONS = { intro: 'Intro', idle: 'Idle', confirm: 'Confirm', egg: 'AFK', cartoon: 'Watching TV' };
+
+const atlasOf = (player) => `preload/images/${player.data.freeplayDJ.assetPath}`;
 
 export class FreeplayDJ extends Sprite {
-  constructor() {
+  constructor(player) {
     super();
-    this.atlas = Assets.get(`atlas:${ATLAS}`);
+    this.atlas = Assets.get(`atlas:${atlasOf(player)}`);
     this.stageMatrix = true;
-    for (const [name, label] of Object.entries(ANIMATIONS)) this.animation.addFromAtlas(name, label);
+    for (const { name, prefix } of player.data.freeplayDJ.animations) this.animation.addFromAtlas(name, prefix);
     this.animation.play('intro');
     this.updateHitbox();
     this.idleTime = 0;
@@ -29,8 +28,8 @@ export class FreeplayDJ extends Sprite {
     this.animation.onFrame = (name, frame) => this.frameChanged(name, frame);
   }
 
-  static load() {
-    return AnimateAtlas.load(ATLAS, true);
+  static load(player) {
+    return AnimateAtlas.load(atlasOf(player), true);
   }
 
   get musicVolume() {
@@ -51,15 +50,20 @@ export class FreeplayDJ extends Sprite {
     this.stopCartoon();
   }
 
+  toCharSelect() {
+    this.animation.play('charSelect', true);
+    this.stopCartoon();
+  }
+
   finishAnimation(name) {
-    if (name === 'confirm') return;
+    if (name === 'confirm' || name === 'charSelect') return;
     if (name === 'intro') this.onIntroDone?.();
     if (name === 'idle' && this.idleTime >= EGG_PERIOD && !this.seenEgg) {
       this.seenEgg = true;
-      this.animation.play('egg', true);
+      this.animation.play('idleEasterEgg', true);
       return;
     }
-    if (name === 'idle' && this.idleTime >= CARTOON_PERIOD) {
+    if (name === 'idle' && this.idleTime >= CARTOON_PERIOD && this.animation.has('cartoon')) {
       SoundEffects.preload(TV_SOUNDS).catch(() => {});
       this.animation.play('cartoon', true);
       return;

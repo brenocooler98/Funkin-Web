@@ -15,6 +15,7 @@ export class Sound {
     this.offset = 0;
     this.startedAt = 0;
     this.source = null;
+    this.rate = 1;
     this.onComplete = null;
     this.gain = context.createGain();
     this.gain.connect(master);
@@ -35,9 +36,22 @@ export class Sound {
     this.gain.gain.value = this.volumeValue;
   }
 
+  get pitch() {
+    return this.rate;
+  }
+
+  set pitch(value) {
+    if (this.playing) {
+      this.offset = this.time;
+      this.startedAt = Math.max(this.startedAt, context.currentTime);
+    }
+    this.rate = value;
+    if (this.source) this.source.playbackRate.value = value;
+  }
+
   get time() {
     if (!this.playing) return this.offset;
-    const time = this.offset + Math.max(0, context.currentTime - this.startedAt) * 1000;
+    const time = this.offset + Math.max(0, context.currentTime - this.startedAt) * 1000 * this.rate;
     return this.looped && this.length ? time % this.length : Math.min(time, this.length);
   }
 
@@ -47,6 +61,7 @@ export class Sound {
     const source = context.createBufferSource();
     source.buffer = this.buffer;
     source.loop = this.looped;
+    source.playbackRate.value = this.rate;
     source.connect(this.gain);
     source.onended = () => {
       if (this.source !== source) return;
@@ -61,6 +76,10 @@ export class Sound {
     this.playing = true;
     source.start(at, from / 1000);
     return this;
+  }
+
+  connect(node) {
+    this.gain.connect(node);
   }
 
   halt() {

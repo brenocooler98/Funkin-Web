@@ -12,58 +12,34 @@ import { TitleState } from './states/TitleState.js';
 
 const boot = document.getElementById('boot');
 const status = document.getElementById('boot-status');
-const button = document.getElementById('boot-start');
-const installButton = document.getElementById('boot-install');
+const retry = document.getElementById('boot-retry');
 
 function showError(error) {
   boot.hidden = false;
-  button.hidden = false;
-  installButton.hidden = true;
-  button.textContent = 'RELOAD';
-  button.onclick = () => location.reload();
+  retry.hidden = false;
+  retry.onclick = () => location.reload();
   status.textContent = `Could not load the game files. Check your connection and try again. (${error.message})`;
 }
 
-function refreshInstall() {
-  installButton.hidden = button.hidden || !Install.available;
-}
-
-async function install() {
-  if (Install.manual) {
-    status.textContent = Install.instructions;
-    return;
-  }
-  await Install.prompt();
-  button.focus();
-}
-
-function waitForGesture() {
-  return new Promise((resolve) => {
-    const finish = () => {
-      removeEventListener('keydown', onKey);
-      button.removeEventListener('click', finish);
-      resolve();
-    };
-    const onKey = (event) => {
-      if (event.target === installButton) return;
-      if (event.code === 'Enter' || event.code === 'Space') {
-        event.preventDefault();
-        finish();
-      }
-    };
-    button.addEventListener('click', finish);
-    addEventListener('keydown', onKey);
-  });
+function unlock() {
+  const events = ['pointerup', 'keydown'];
+  let first = true;
+  const wake = (event) => {
+    if (context.state !== 'running') context.resume().catch(() => {});
+    if (!first || event.key === 'Escape') return;
+    first = false;
+    if (event.pointerType === 'touch' || Save.options.autoFullscreen) Display.enterFullscreen();
+  };
+  for (const name of events) addEventListener(name, wake);
 }
 
 async function main() {
-  Install.onChange = refreshInstall;
   Install.start();
-  installButton.addEventListener('click', install);
   Display.attach(document.getElementById('stage'));
   Input.binds = Save.binds;
   Volume.level = Save.options.volume;
   Volume.apply();
+  unlock();
   await Assets.init(context);
   await Promise.all([
     Assets.font('VCR', 'fonts/vcr.ttf'),
@@ -71,23 +47,13 @@ async function main() {
     AtlasText.preload(),
     SoundEffects.preload(['scrollMenu', 'confirmMenu', 'cancelMenu'], null, true)
   ]);
-  const title = new TitleState();
-  status.textContent = 'Friday Night Funkin\' in your browser';
-  button.hidden = false;
-  refreshInstall();
-  button.focus();
-  await waitForGesture();
-  await context.resume();
-  const installed = Install.installed;
-  if (Input.touch || Save.options.autoFullscreen) await Display.enterFullscreen();
-  boot.hidden = true;
-  Install.onChange = null;
+  const { installed } = Install;
   Game.onError = showError;
   Game.start(document.getElementById('game'));
-  addEventListener('pointerdown', () => context.state !== 'running' && context.resume());
-  addEventListener('keydown', () => context.state !== 'running' && context.resume());
   document.addEventListener('fullscreenchange', () => Game.resize());
-  await Game.switchState(title, { instant: true });
+  await Game.switchState(new TitleState(), { instant: true });
+  if (Game.error) return;
+  boot.hidden = true;
   Offline.onFinished = (pack) => Toast.show(`${pack.name} is ready to play offline`);
   Install.onInstalled = () => Offline.saveMenus();
   if (installed) Offline.saveMenus();

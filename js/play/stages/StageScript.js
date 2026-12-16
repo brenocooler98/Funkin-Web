@@ -47,6 +47,18 @@ export class StageScript {
 
   characterAdded() {}
 
+  start() {}
+
+  cameraStart() {}
+
+  songEvent() {}
+
+  noteEvent() {}
+
+  singers() {
+    return null;
+  }
+
   stepHit() {}
 
   beatHit() {}

@@ -2,12 +2,15 @@ import { HEIGHT, WIDTH } from '../../config.js';
 import { Assets } from '../../engine/Assets.js';
 
 export const ROOT = 'preload/images/freeplay/';
+export const GRADIENT = `${ROOT}transitionGradient.png`;
 export const EDGE = 393;
 export const SLANT = 0.171;
 export const DIGITS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
 export const WHITE_TINT = Object.freeze({ r: 0, g: 0, b: 0, a: 1, ro: 255, go: 255, bo: 255 });
 
 export const sheetOf = (name) => Assets.get(`frames:${ROOT}${name}.png`);
+
+export const styleSheet = (asset) => Assets.get(`frames:preload/images/${asset}.png`);
 
 export function clipped(renderer, camera, points, callback) {
   const { target } = renderer;

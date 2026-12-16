@@ -302,6 +302,7 @@ export class Strumline {
   }
 
   draw(renderer, camera) {
+    if (this.hidden) return;
     const background = Save.options.strumlineBackground / 100;
     if (background > 0) renderer.rect(multiply(camera.matrix, [1, 0, 0, 1, this.x - 16, 0]), SPACING * 4 + 32, HEIGHT, 0x000000, background);
     for (const receptor of this.receptors) {

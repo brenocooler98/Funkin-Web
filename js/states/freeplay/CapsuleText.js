@@ -4,7 +4,6 @@ import { scale, translate } from '../../engine/Matrix.js';
 
 const SIZE = 32;
 const TICK = 1 / 24;
-const GLOW = '#00ccff';
 const MOVE_DELAY = 0.6;
 const MOVE_TIME = 2;
 const MOVE_PAUSE = 0.3;
@@ -12,7 +11,8 @@ const FLICKERS = 19;
 const OUTLINE = 2.5;
 
 export class CapsuleText {
-  constructor(text) {
+  constructor(text, glow = '#00ccff') {
+    this.glow = glow;
     this.label = new Text(0, 0, text, SIZE, { font: '5by7' });
     this.limit = 290;
     this.selected = false;
@@ -109,10 +109,10 @@ export class CapsuleText {
     target.textBaseline = 'top';
     target.lineJoin = 'round';
     target.lineWidth = OUTLINE * 2;
-    target.strokeStyle = lit ? flash : GLOW;
+    target.strokeStyle = lit ? flash : this.glow;
     target.fillStyle = lit ? flash : '#ffffff';
     if (this.selected) {
-      target.shadowColor = bright ? '#ffffff' : GLOW;
+      target.shadowColor = bright ? '#ffffff' : this.glow;
       target.shadowBlur = 10 * renderer.pixelScale;
     }
     target.strokeText(this.text, 0, 0);

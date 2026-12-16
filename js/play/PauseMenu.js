@@ -7,6 +7,7 @@ import { titleCase, wrap } from '../engine/MathUtil.js';
 import { Sound, SoundEffects } from '../engine/Sound.js';
 import { AtlasText, Text } from '../engine/Text.js';
 import { TweenManager } from '../engine/Tween.js';
+import { deathStyle } from './Deaths.js';
 
 export class PauseMenu {
   constructor(play) {
@@ -36,7 +37,7 @@ export class PauseMenu {
 
   async startMusic() {
     const pixel = this.play.metadata.playData.noteStyle === 'pixel';
-    const path = (pixel && Paths.music('week6:breakfast-pixel')) || Paths.music('breakfast');
+    const path = Paths.music(pixel ? 'week6:breakfast-pixel' : (deathStyle(this.play).pause ?? 'breakfast')) ?? Paths.music('breakfast');
     if (!path) return;
     const buffer = await Assets.sound(path);
     if (this.closed) return;

@@ -63,6 +63,11 @@ export class AnimationController {
     return this.register(name, { timeline, atlas }, indices, options);
   }
 
+  addTimeline(name, options = {}, atlas = this.sprite.atlas) {
+    const { timeline } = atlas;
+    return this.register(name, { timeline, atlas }, Array.from({ length: timeline.frameCount }, (_, index) => index), options);
+  }
+
   addData(data, source) {
     const options = { ...data, looped: data.looped ?? false };
     if (source.timeline) return this.addFromAtlas(data.name, data.prefix, options, source);

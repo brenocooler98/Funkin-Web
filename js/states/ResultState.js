@@ -1,4 +1,5 @@
 import { HEIGHT, WIDTH } from '../config.js';
+import { Registry } from '../data/Registry.js';
 import { Save } from '../data/Save.js';
 import { AnimateAtlas } from '../engine/AnimateAtlas.js';
 import { Assets, Paths } from '../engine/Assets.js';
@@ -6,7 +7,7 @@ import { Ease } from '../engine/Ease.js';
 import { Frames } from '../engine/Frames.js';
 import { Game } from '../engine/Game.js';
 import { Input } from '../engine/Input.js';
-import { titleCase } from '../engine/MathUtil.js';
+import { chance, titleCase } from '../engine/MathUtil.js';
 import { Music, SoundEffects } from '../engine/Sound.js';
 import { Sprite } from '../engine/Sprite.js';
 import { State } from '../engine/State.js';
@@ -14,9 +15,19 @@ import { AtlasText, Text } from '../engine/Text.js';
 
 const ROOT = 'shared/images/resultScreen/';
 const DIGITS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
-const MUSIC = { shit: 'resultsSHIT', good: 'resultsNORMAL', great: 'resultsNORMAL', excellent: 'resultsEXCELLENT', perfect: 'resultsPERFECT', perfectGold: 'resultsPERFECT' };
+const MUSIC_KEYS = { shit: 'SHIT', good: 'GOOD', great: 'GREAT', excellent: 'EXCELLENT', perfect: 'PERFECT', perfectGold: 'PERFECT_GOLD' };
 const DATA_KEYS = { shit: 'loss', good: 'good', great: 'great', excellent: 'excellent', perfect: 'perfect', perfectGold: 'perfectGold' };
-const SCRIPTED = { BFShitResults: 'shared:resultScreen/results-bf/resultsSHIT', BFBedPerfectResults: 'shared:resultScreen/results-bf/resultsPERFECT/bed' };
+const SCRIPTED = {
+  BFShitResults: 'shared:resultScreen/results-bf/resultsSHIT',
+  BFBedPerfectResults: 'shared:resultScreen/results-bf/resultsPERFECT/bed',
+  PicoPerfectResults: 'shared:resultScreen/results-pico/resultsPERFECT',
+  PicoGreatResults: 'shared:resultScreen/results-pico/resultsGREAT',
+  PicoGoodResults: 'shared:resultScreen/results-pico/resultsGOOD'
+};
+const FLASHES = { PicoGreatResults: [['white', 10], ['black', 15]], PicoGoodResults: [['white small', 10], ['blacksmall', 15]] };
+const FLASH_OFFSET = 500;
+
+const goodIntro = () => (chance(5) ? 'intro fat gf' : chance(20) ? 'intro cass' : 'intro');
 const BANNERS = { shit: 'LOSS', good: 'GOOD', great: 'GREAT', excellent: 'EXCELLENT', perfect: 'PERFECT', perfectGold: 'PERFECT' };
 const SHEETS = ['soundSystem', 'results', 'ratingsPopin', 'scorePopin', 'highscoreNew', 'tallieNumber', 'score-digital-numbers'];
 const SEQUENCE_TIME = 2.6;
@@ -58,7 +69,11 @@ export class ResultState extends State {
   async load() {
     Assets.purge();
     Music.stop();
-    const player = await Assets.json(Paths.data('players/bf.json'), true);
+    const { song, difficulty } = this.params;
+    const { player: character } = song.metadata[song.variationOf(difficulty)].playData.characters;
+    const { data: player } = await Registry.playerOf(character);
+    const music = player.results.music?.[MUSIC_KEYS[this.result.rank]] ?? 'resultsNORMAL';
+    this.music = music;
     const entries = player.results[DATA_KEYS[this.result.rank]].filter((entry) => !entry.filter || entry.filter === 'both' || entry.filter === (Save.options.naughtyness ? 'naughty' : 'safe'));
     this.entries = entries.map((entry) => ({ ...entry, path: entry.assetPath ?? SCRIPTED[entry.scriptClass] }));
     await Promise.all([
@@ -67,8 +82,8 @@ export class ResultState extends State {
       Assets.image(`${ROOT}rankText/rankText${BANNERS[this.result.rank]}.png`),
       Assets.image(`${ROOT}rankText/rankScroll${BANNERS[this.result.rank]}.png`),
       ...this.entries.map((entry) => (entry.renderType === 'sparrow' ? Frames.sparrow(Paths.image(entry.path)) : AnimateAtlas.load(Paths.atlasFolder(entry.path)))),
-      Assets.sound(Paths.music(MUSIC[this.result.rank])),
-      Paths.music(`${MUSIC[this.result.rank]}/${MUSIC[this.result.rank]}-intro`) ? Assets.sound(Paths.music(`${MUSIC[this.result.rank]}/${MUSIC[this.result.rank]}-intro`)) : null
+      Assets.sound(Paths.music(music)),
+      Paths.music(`${music}/${music}-intro`) ? Assets.sound(Paths.music(`${music}/${music}-intro`)) : null
     ]);
   }
 
@@ -170,7 +185,7 @@ export class ResultState extends State {
   }
 
   async playMusic() {
-    const name = MUSIC[this.result.rank];
+    const name = this.music;
     const intro = await Music.play(`${name}/${name}-intro`, { looped: false });
     if (intro) intro.onComplete = () => !this.leaving && Music.play(name, { restart: true });
     else Music.play(name, {});
@@ -186,6 +201,14 @@ export class ResultState extends State {
       const atlas = Assets.get(`atlas:${Paths.atlasFolder(entry.path)}`);
       sprite.atlas = atlas;
       const { timeline } = atlas;
+      if (FLASHES[entry.scriptClass]) {
+        sprite.refreshFrame();
+        for (const [name, amount] of FLASHES[entry.scriptClass]) atlas.scaleSymbol(name, amount, FLASH_OFFSET);
+      }
+      if (entry.scriptClass === 'PicoGoodResults') {
+        this.addPicoGood(sprite, entry);
+        return;
+      }
       const start = entry.startFrameLabel ? (timeline.labelIndices(entry.startFrameLabel)[0] ?? 0) : 0;
       let end = timeline.frameCount;
       if (entry.startFrameLabel) {
@@ -203,6 +226,18 @@ export class ResultState extends State {
     sprite.animation.onFinish = () => {
       if (loopFrame != null) sprite.animation.play('idle', true, false, Math.max(0, Math.min(loopFrame, sprite.animation.current.frames.length - 1)));
     };
+    this.add(sprite);
+    this.group.sort();
+  }
+
+  addPicoGood(sprite, entry) {
+    const intro = goodIntro();
+    sprite.animation.addFromAtlas('intro', intro);
+    sprite.animation.addFromAtlas('loop', 'loop', { looped: true });
+    sprite.animation.onFinish = () => sprite.animation.play('loop', true);
+    sprite.animation.play('intro');
+    sprite.setScale(entry.scale ?? 1);
+    sprite.zIndex = entry.zIndex ?? 500;
     this.add(sprite);
     this.group.sort();
   }

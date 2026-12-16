@@ -72,7 +72,7 @@ export class OfflineMenu {
       await Offline.prepare();
       for (const pack of Offline.packs) {
         const songs = await Promise.all(pack.songs.map(Registry.loadSong));
-        this.songs.set(pack, songs.map((song) => song.name).join(', ') || 'Every week and song, including the Erect remixes');
+        this.songs.set(pack, songs.map((song) => song.name).join(', ') || 'Every week and song, including the Erect, Pico and BF mixes');
       }
     } catch {
       this.message = 'Connect to the internet to see the downloads';

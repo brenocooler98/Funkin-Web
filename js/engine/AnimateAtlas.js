@@ -244,7 +244,7 @@ export class Timeline {
         const sprite = this.atlas.sprites.get(element.sprite);
         if (!sprite) continue;
         const final = sprite.rotated ? multiply(next, [0, -1, 1, 0, 0, sprite.w]) : next;
-        renderer.draw(sprite.image, sprite.x, sprite.y, sprite.w, sprite.h, final, alpha, current, smooth, color);
+        renderer.draw(sprite.image, sprite.x, sprite.y, sprite.w, sprite.h, final, alpha, current, smooth, combineColor(element.paint, color));
         continue;
       }
       const timeline = this.atlas.symbol(element.symbol);
@@ -259,6 +259,7 @@ export class Timeline {
         continue;
       }
       timeline.draw(renderer, timeline.symbolFrame(element, index - frame.index), next, alpha, element.blend ?? current, smooth, tint);
+      this.atlas.attachments.get(element.symbol)?.(renderer, next, alpha, smooth, tint);
     }
   }
 
@@ -290,6 +291,7 @@ export class AnimateAtlas {
     this.symbols = new Map();
     this.sources = new Map();
     this.replacements = new Map();
+    this.attachments = new Map();
     for (const { image, data } of sheets) {
       for (const { SPRITE } of data.ATLAS.SPRITES) {
         const { name, x, y, w, h, rotated } = SPRITE;
@@ -317,6 +319,29 @@ export class AnimateAtlas {
     this.symbols.set(name, timeline);
     this.sources.delete(name);
     return timeline;
+  }
+
+  attach(keyword, draw) {
+    for (const name of [...this.sources.keys(), ...this.symbols.keys()]) {
+      if (name?.includes(keyword)) this.attachments.set(name, draw);
+    }
+  }
+
+  paintLayer(layerName, paint) {
+    this.painted ??= [...new Set([...this.symbols.keys(), ...this.sources.keys()])]
+      .map((name) => this.symbol(name))
+      .filter(Boolean)
+      .flatMap((timeline) => timeline.layers.filter((layer) => layer.name === layerName))
+      .flatMap((layer) => layer.frames[0]?.elements ?? []);
+    for (const element of this.painted) element.paint = paint;
+  }
+
+  scaleSymbol(name, amount, offset) {
+    const element = this.symbol(name)?.layers.flatMap((layer) => layer.frames).flatMap((frame) => frame.elements)[0];
+    if (!element || element.scaled) return;
+    const [a, b, c, d, x, y] = element.matrix;
+    element.matrix = [a + amount, b, c, d + amount, x - offset, y - offset];
+    element.scaled = true;
   }
 
   replaceSymbol(name, image) {

@@ -24,6 +24,7 @@ export class Stage extends Group {
   static async load(id, play) {
     const data = await Registry.stage(id);
     const stage = new Stage(id, data);
+    stage.play = play;
     stage.script = createStageScript(id, stage, play);
     await Promise.all([
       ...data.props.map(async (prop) => {
@@ -100,6 +101,7 @@ export class Stage extends Group {
     this.characters[type] = character;
     this.remove(character);
     this.add(character);
+    character.attach(this, this.play);
     this.script.characterAdded(character, type);
     this.sort();
   }

@@ -1,2 +1,62 @@
-# Funkin-Web
-An FNF engine for web use. 
+# Funkin Web
+
+An unofficial Friday Night Funkin' engine for the browser, written in plain HTML, CSS and JavaScript. No build step and no dependencies.
+
+It reads the same data files as the original game (characters, stages, note styles, levels, charts) and rebuilds its behaviour: scoring, health, camera events, stage effects, Adobe Animate characters, menus and results.
+
+## What is included
+
+- Title screen, Story Mode, Freeplay, Options, Credits and Results
+- Tutorial and Weeks 1 to 7, with the Easy, Normal, Hard, Erect and Nightmare charts
+- Keyboard and touch controls, downscroll, ghost tapping, bot play, practice mode, audio offset and key binds
+- Scores and ranks saved in the browser
+
+Not included yet: Weekend 1, the Pico mixes, cutscenes, dialogue and the chart editor.
+
+## Run it
+
+ES modules need a web server, so opening `index.html` directly does not work.
+
+```
+git clone https://github.com/brenocooler98/Funkin-Web
+cd Funkin-Web
+npx serve
+```
+
+To publish it, open the repository settings, go to Pages and deploy the `main` branch from the root folder.
+
+## Controls
+
+| Action | Keys | Touch |
+| --- | --- | --- |
+| Notes | D F J K or arrows | Four columns |
+| Menus | Arrows or WASD, Enter, Escape | Tap and swipe |
+| Pause | Enter, Escape or P | Pause button |
+| Instant retry | R | |
+| Volume | Minus, equal and 0 | |
+
+## Assets
+
+The art, music and charts belong to The Funkin' Crew Inc. and their license does not allow redistribution, so this repository does not contain any of them. The engine downloads each file from the official [Funkin.assets](https://github.com/FunkinCrew/Funkin.assets) repository when it is needed and keeps it in the browser cache.
+
+To work offline, clone that repository into an ignored `assets` folder and add `?assets=local` to the address:
+
+```
+git clone https://github.com/FunkinCrew/Funkin.assets assets
+```
+
+`data/manifest.json` pins the asset version. Update it with `node tools/build-manifest.mjs`.
+
+## Structure
+
+| Folder | Contents |
+| --- | --- |
+| `js/engine` | Renderer, sprites, Animate atlases, audio, input, tweens |
+| `js/data` | Save data, songs, levels and characters |
+| `js/play` | Gameplay, strumlines, characters, events |
+| `js/play/stages` | Scripted behaviour of each stage |
+| `js/states` | Menus, loading and results |
+
+## Credits
+
+Friday Night Funkin' is made by [The Funkin' Crew Inc.](https://github.com/FunkinCrew/Funkin) and its source code is licensed under Apache 2.0. The Animate atlas renderer follows [flixel-animate](https://github.com/MaybeMaru/flixel-animate). This project is not affiliated with The Funkin' Crew.

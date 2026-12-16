@@ -1,0 +1,171 @@
+import { Assets } from './Assets.js';
+import { Frames } from './Frames.js';
+import { Sprite } from './Sprite.js';
+
+const SYMBOLS = {
+  '&': '-andpersand-',
+  "'": '-apostraphie-',
+  '\\': '-back slash-',
+  ',': '-comma-',
+  '-': '-dash-',
+  '"': '-end quote-',
+  '!': '-exclamation point-',
+  '/': '-forward slash-',
+  '>': '-greater than-',
+  '<': '-less than-',
+  '*': '-multiply x-',
+  '.': '-period-',
+  '?': '-question mark-',
+  '←': '-left arrow-',
+  '→': '-right arrow-',
+  '↑': '-up arrow-',
+  '↓': '-down arrow-'
+};
+
+export class AtlasText {
+  constructor(x, y, text, font = 'bold') {
+    this.x = x;
+    this.y = y;
+    this.alpha = 1;
+    this.visible = true;
+    this.zIndex = 0;
+    this.scale = { x: 1, y: 1 };
+    this.sheet = Assets.get(`frames:preload/images/fonts/${font}.png`);
+    this.font = font;
+    this.maxHeight = this.sheet.frames.reduce((height, frame) => Math.max(height, frame.h), 0);
+    this.letters = [];
+    this.text = text;
+  }
+
+  static preload() {
+    return Promise.all([Frames.sparrow('preload/images/fonts/bold.png', true), Frames.sparrow('preload/images/fonts/default.png', true), Frames.sparrow('preload/images/fonts/freeplay-clear.png', true)]);
+  }
+
+  get text() {
+    return this.value;
+  }
+
+  set text(value) {
+    if (value === this.value) return;
+    this.value = value;
+    this.letters = [];
+    let x = 0;
+    let y = 0;
+    this.width = 0;
+    for (const letter of this.font === 'bold' ? value.toUpperCase() : value) {
+      if (letter === ' ') {
+        x += 40;
+        continue;
+      }
+      if (letter === '\n') {
+        x = 0;
+        y += this.maxHeight;
+        continue;
+      }
+      const sprite = new Sprite();
+      sprite.sheet = this.sheet;
+      if (!sprite.animation.addByPrefix('anim', SYMBOLS[letter] ?? letter, { looped: true })) continue;
+      sprite.animation.play('anim');
+      sprite.updateHitbox();
+      this.letters.push({ sprite, x, y: y + this.maxHeight - sprite.height });
+      x += sprite.width;
+      this.width = Math.max(this.width, x);
+    }
+    this.height = y + this.maxHeight;
+  }
+
+  overlaps(point) {
+    return this.visible && point.x >= this.x - 20 && point.x <= this.x + this.width + 20 && point.y >= this.y - 10 && point.y <= this.y + this.height + 10;
+  }
+
+  screenCenter() {
+    this.x = (1280 - this.width) / 2;
+    return this;
+  }
+
+  update(elapsed) {
+    for (const letter of this.letters) letter.sprite.update(elapsed);
+  }
+
+  draw(renderer, camera) {
+    if (!this.visible || this.alpha <= 0) return;
+    for (const { sprite, x, y } of this.letters) {
+      sprite.x = this.x + x;
+      sprite.y = this.y + y;
+      sprite.alpha = this.alpha;
+      sprite.draw(renderer, camera);
+    }
+  }
+}
+
+const measure = document.createElement('canvas').getContext('2d');
+
+export class Text {
+  constructor(x, y, text, size = 32, options = {}) {
+    this.x = x;
+    this.y = y;
+    this.size = size;
+    this.font = options.font ?? 'VCR';
+    this.weight = options.weight ?? '';
+    this.color = options.color ?? '#ffffff';
+    this.border = options.border ?? null;
+    this.borderSize = options.borderSize ?? 2;
+    this.align = options.align ?? 'left';
+    this.lineHeight = options.lineHeight ?? 1;
+    this.spacing = options.spacing ?? 0;
+    this.alpha = 1;
+    this.angle = 0;
+    this.visible = true;
+    this.zIndex = 0;
+    this.scroll = { x: options.scroll ?? 0, y: options.scroll ?? 0 };
+    this.text = String(text);
+  }
+
+  get css() {
+    return `${this.weight} ${this.size}px "${this.font}", monospace`.trim();
+  }
+
+  get width() {
+    measure.font = this.css;
+    return Math.max(...this.text.split('\n').map((line) => measure.measureText(line).width + this.spacing * line.length));
+  }
+
+  get height() {
+    return this.text.split('\n').length * this.size * this.lineHeight;
+  }
+
+  overlaps(point) {
+    const width = this.width;
+    const left = this.align === 'right' ? this.x - width : this.align === 'center' ? this.x - width / 2 : this.x;
+    return this.visible && point.x >= left - 16 && point.x <= left + width + 16 && point.y >= this.y - 10 && point.y <= this.y + this.height + 10;
+  }
+
+  update() {}
+
+  draw(renderer, camera) {
+    if (!this.visible || this.alpha <= 0 || !this.text) return;
+    const base = camera.matrix;
+    const x = this.x - camera.scroll.x * this.scroll.x;
+    const y = this.y - camera.scroll.y * this.scroll.y;
+    const radians = (this.angle * Math.PI) / 180;
+    const cos = Math.cos(radians) * base[0];
+    const sin = Math.sin(radians) * base[0];
+    const target = renderer.apply([cos, sin, -sin, cos, base[0] * x + base[4], base[3] * y + base[5]], this.alpha, null, true);
+    target.font = this.css;
+    target.textAlign = this.align;
+    target.textBaseline = 'top';
+    if ('letterSpacing' in target) target.letterSpacing = `${this.spacing}px`;
+    this.text.split('\n').forEach((line, index) => {
+      const top = index * this.size * this.lineHeight;
+      if (this.border) {
+        target.lineJoin = 'round';
+        target.lineWidth = this.borderSize * 2;
+        target.strokeStyle = this.border;
+        target.strokeText(line, 0, top);
+      }
+      target.fillStyle = this.color;
+      target.fillText(line, 0, top);
+    });
+    if ('letterSpacing' in target) target.letterSpacing = '0px';
+  }
+}

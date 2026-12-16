@@ -1,0 +1,9 @@
+{
+  "name": "Funkin Web",
+  "short_name": "Funkin Web",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

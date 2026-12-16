@@ -12,10 +12,14 @@ async function api(path) {
   return response.json();
 }
 
+const CUTSCENES = /^videos\/videos\/(\w+Cutscene(-censored)?|introSelect)\.(mkv|mp4)$/;
+const ASSETS = /\.(png|xml|txt|json|ogg|mp3|ttf|otf|fnt|srt)$/;
+const SKIPPED = /^(exclude|videos|art)\//;
+
 const commit = (await api(`commits/${ref}`)).sha;
 const tree = await api(`git/trees/${commit}?recursive=1`);
 const entries = tree.tree
-  .filter(({ type, path }) => type === 'blob' && /\.(png|xml|txt|json|ogg|mp3|ttf|otf)$/.test(path) && !/^(exclude|videos|art)\//.test(path))
+  .filter(({ type, path }) => type === 'blob' && (CUTSCENES.test(path) || (ASSETS.test(path) && !SKIPPED.test(path))))
   .map(({ path, size }) => [path, size])
   .sort(([a], [b]) => (a < b ? -1 : 1));
 const files = Object.fromEntries(entries);

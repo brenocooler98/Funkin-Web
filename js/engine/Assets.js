@@ -152,6 +152,10 @@ export const Assets = {
     });
   },
 
+  async bytes(path) {
+    return (await fetchFile(path)).arrayBuffer();
+  },
+
   custom(key, loader, persist = false) {
     return load(key, persist, loader);
   },

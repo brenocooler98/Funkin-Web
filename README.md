@@ -16,9 +16,13 @@ It reads the same data files as the original game (characters, stages, note styl
 - The original Options menu: Preferences, Controls and Lag Adjustment with calibration and test modes
 - Installable as an app on phones and computers
 - Offline mode: download single weeks or the whole game from the Options menu
+- The original cutscenes: videos with subtitles, dialogue and in-game scenes
+- Mobile Options to hide the touch columns and the pause button
 - Scores and ranks saved in the browser
 
-Not included yet: the rank animation in Freeplay, cutscenes, dialogue and the chart editor.
+Not included yet: the rank animation in Freeplay and the chart editor.
+
+Cutscene videos use the original files, so they depend on the formats that the browser supports. When one can't play, the game goes straight to the song. Safari does not play the Week 7 videos.
 
 ## Run it
 
@@ -90,6 +94,7 @@ After adding or removing a JavaScript file, run `node tools/build-preload.mjs` t
 | `js/play/stages` | Scripted behaviour of each stage |
 | `js/play/characters` | Scripted behaviour of each character |
 | `js/play/songs` | Scripted behaviour of each song |
+| `js/play/cutscenes` | Videos, dialogue and in-game cutscenes |
 | `js/states` | Menus, loading and results |
 
 ## Credits

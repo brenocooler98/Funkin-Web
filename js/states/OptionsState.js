@@ -10,6 +10,7 @@ import { Sprite } from '../engine/Sprite.js';
 import { BackButton } from './BackButton.js';
 import { MenuState } from './MenuState.js';
 import { ControlsMenu } from './options/ControlsMenu.js';
+import { MobileOptionsMenu } from './options/MobileOptionsMenu.js';
 import { OffsetMenu } from './options/OffsetMenu.js';
 import { OfflineMenu } from './options/OfflineMenu.js';
 import { OptionsMenu } from './options/OptionsMenu.js';
@@ -19,7 +20,7 @@ import { PreferencesMenu } from './options/PreferencesMenu.js';
 const BACKGROUND = 'preload/images/menuBG.png';
 const TINTED = 'options:background';
 
-const PAGES = { main: OptionsMenu, preferences: PreferencesMenu, controls: ControlsMenu, offsets: OffsetMenu, offline: OfflineMenu };
+const PAGES = { main: OptionsMenu, mobile: MobileOptionsMenu, preferences: PreferencesMenu, controls: ControlsMenu, offsets: OffsetMenu, offline: OfflineMenu };
 
 export class OptionsState extends MenuState {
   load() {

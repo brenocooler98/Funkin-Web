@@ -15,9 +15,10 @@ import { context, Music, Sound, SoundEffects } from '../engine/Sound.js';
 import { Group, Sprite, imagesOf } from '../engine/Sprite.js';
 import { State } from '../engine/State.js';
 import { Stickers } from '../engine/Stickers.js';
-import { Text } from '../engine/Text.js';
+import { BitmapText } from '../engine/BitmapText.js';
 import { drawTouchZones } from '../engine/TouchZones.js';
 import { loadCharacter } from './characters/index.js';
+import { createCutscenes } from './cutscenes/index.js';
 import { deathStyle } from './Deaths.js';
 import { GameOver } from './GameOver.js';
 import { HealthIcon } from './HealthIcon.js';
@@ -31,6 +32,7 @@ import { Stage } from './Stage.js';
 import { Strumline } from './Strumline.js';
 
 const DRIFT_THRESHOLD = 65;
+const SCORE_FONT = 'fonts/vcr-bmp';
 
 export class PlayState extends State {
   constructor(params) {
@@ -48,6 +50,10 @@ export class PlayState extends State {
     this.conductor.onBeat = (beat) => this.beatHit(beat);
     this.deathOverride = null;
     this.songScript = createSongScript(this);
+    this.cutscenes = createCutscenes(this);
+    this.cutscene = null;
+    this.hudAlpha = 1;
+    this.opponentDead = false;
     this.deaths = 0;
     this.paused = false;
     this.ended = false;
@@ -81,6 +87,8 @@ export class PlayState extends State {
       SoundEffects.preload(['missnote1', 'missnote2', 'missnote3']),
       GameOver.load(deathStyle(this)),
       this.songScript.load(),
+      BitmapText.load(SCORE_FONT),
+      ...Object.values(this.cutscenes).map((cutscene) => cutscene?.prepare().catch(() => {})),
       Stickers.load(pack).catch(() => {})
     ].filter(Boolean);
     let done = 0;
@@ -111,8 +119,8 @@ export class PlayState extends State {
     this.countdowns = new Group();
     this.buildStrumlines();
     this.resetValues();
-    this.startCountdown();
     Input.zones = true;
+    this.startIntro();
     Input.zoneFilter = (point) => this.pauseButton.overlaps(point);
     this.onBlur = () => Save.options.autoPause && this.pause();
     this.onVisibility = () => document.hidden && this.pause();
@@ -124,7 +132,7 @@ export class PlayState extends State {
     const downscroll = Save.options.downscroll;
     this.bar = Sprite.from(Paths.image('healthBar'), 0, downscroll ? HEIGHT * 0.1 : HEIGHT * 0.9).screenCenter('X');
     this.fill = { x: this.bar.x + 4, y: this.bar.y + 4, width: Math.trunc(this.bar.width - 8), height: Math.trunc(this.bar.height - 8) };
-    this.scoreText = new Text(this.bar.x + this.bar.width - 190, this.bar.y + 30, '', 16, { border: '#000000', borderSize: 1, spacing: -1 });
+    this.scoreText = new BitmapText(this.bar.x + this.bar.width - 190, this.bar.y + 30, SCORE_FONT, -1);
     this.iconPlayer = new HealthIcon(this.bf.iconData, true);
     this.iconOpponent = this.dad ? new HealthIcon(this.dad.iconData, false) : null;
     this.pauseButton = new Sprite();
@@ -165,6 +173,7 @@ export class PlayState extends State {
     this.countdownStep = -1;
     this.playerVolume = 1;
     this.hudHidden = false;
+    this.hudAlpha = 1;
     this.songScript.start();
     this.stage.script.start();
     for (const event of this.chart.events) event.done = false;
@@ -189,6 +198,55 @@ export class PlayState extends State {
 
   get singers() {
     return this.stage.script.singers() ?? [this.bf];
+  }
+
+  startIntro() {
+    const { intro } = this.cutscenes;
+    if (!intro?.ready) {
+      this.startCountdown();
+      return;
+    }
+    this.playCutscene(intro, () => {
+      this.cutscene = null;
+      Input.flush();
+      if (intro.failed) {
+        this.cutscene = intro;
+        this.finishSong();
+        return;
+      }
+      Input.zones = true;
+      this.startCountdown();
+    });
+  }
+
+  playCutscene(cutscene, onEnd) {
+    this.cutscene = cutscene;
+    cutscene.onEnd = onEnd;
+    Input.zones = false;
+    cutscene.start();
+  }
+
+  placeIcons() {
+    this.iconPlayer.place(this.fill, this.healthLerp);
+    this.iconOpponent?.place(this.fill, this.healthLerp);
+  }
+
+  updateCutscene(elapsed) {
+    const { cutscene } = this;
+    this.placeIcons();
+    if (!cutscene.done) {
+      const paused = Input.tapped(this.pauseButton);
+      if (cutscene.advance && !paused && (Input.justPressed('accept') || Input.taps.length)) cutscene.advance();
+      else if (paused || Input.justPressed('pause')) {
+        this.pause();
+        return;
+      }
+      cutscene.update(elapsed);
+    }
+    this.tweens.update(elapsed);
+    this.stage.update(elapsed);
+    this.camera.zoom = this.cameraZoom;
+    this.camera.update(elapsed);
   }
 
   startCountdown() {
@@ -244,6 +302,7 @@ export class PlayState extends State {
     this.startTracks(0);
     for (const character of this.cast) character.songStart();
     if (this.playerVoice) this.playerVoice.volume = 1;
+    if (this.opponentVoice && this.opponentDead) this.opponentVoice.volume = 0;
   }
 
   get audioLatency() {
@@ -270,6 +329,10 @@ export class PlayState extends State {
       this.camera.update(0);
       return;
     }
+    if (this.cutscene) {
+      this.updateCutscene(elapsed);
+      return;
+    }
     if (this.ended) {
       this.tweens.update(elapsed);
       this.stage.update(elapsed);
@@ -291,8 +354,7 @@ export class PlayState extends State {
     this.health = clamp(this.health, 0, HEALTH_MAX);
     const ratio = 1 - 0.85 ** (elapsed * 60);
     this.healthLerp = this.botplay ? HEALTH_MAX : lerp(this.healthLerp, this.health, ratio);
-    this.iconPlayer.place(this.fill, this.healthLerp);
-    this.iconOpponent?.place(this.fill, this.healthLerp);
+    this.placeIcons();
     const decay = 0.95 ** (elapsed * 60);
     this.bopMultiplier = lerp(1, this.bopMultiplier, decay);
     this.hud.zoom = lerp(1, this.hud.zoom, decay);
@@ -319,7 +381,9 @@ export class PlayState extends State {
   }
 
   beatHit(beat) {
-    if (beat >= 0) this.stage?.beatHit(beat);
+    if (beat < 0) return;
+    this.stage?.beatHit(beat);
+    this.songScript.beatHit(beat);
   }
 
   processEvents() {
@@ -409,7 +473,7 @@ export class PlayState extends State {
     const position = this.conductor.songPosition;
     for (const note of this.opponent.notes) {
       if (note.hit || note.time > position) continue;
-      this.dad?.noteHit(note);
+      if (!this.opponentDead) this.dad?.noteHit(note);
       this.broadcast('hit', note, 'sick');
       this.opponent.hit(note);
       if (note.hold) this.opponent.cover(note.hold);
@@ -463,9 +527,10 @@ export class PlayState extends State {
   }
 
   pause() {
-    if (this.paused || this.ended || this.substate || Game.state !== this) return;
+    if (this.paused || (this.ended && !this.cutscene) || this.cutscene?.done || this.substate || Game.state !== this) return;
     this.paused = true;
     this.haltAudio();
+    this.cutscene?.pause();
     Input.zones = false;
     Input.releaseAll();
     this.openSubstate(new PauseMenu(this));
@@ -474,11 +539,12 @@ export class PlayState extends State {
   resume() {
     this.closeSubstate();
     this.paused = false;
-    Input.zones = true;
+    Input.zones = !this.cutscene;
     Input.flush();
     for (const set of [...this.player.held]) set.clear();
-    if (!this.starting) this.startTracks(this.instrumental.offset);
+    if (!this.starting && !this.cutscene) this.startTracks(this.instrumental.offset);
     for (const sound of this.sounds) if (sound.offset > 0) sound.play(sound.offset);
+    this.cutscene?.resume();
   }
 
   die() {
@@ -531,10 +597,16 @@ export class PlayState extends State {
     PlayLauncher.leave(this.params);
   }
 
-  async endSong() {
+  endSong() {
     if (this.ended || this.paused) return;
     this.ended = true;
     Input.zones = false;
+    const { outro } = this.cutscenes;
+    if (outro?.ready) this.playCutscene(outro, () => this.finishSong());
+    else this.finishSong();
+  }
+
+  async finishSong() {
     const { PlayLauncher } = await import('./PlayLauncher.js');
     const valid = !this.botplay && !this.practiceUsed;
     const result = { score: Math.trunc(this.score), tallies: this.tallies, completion: completionOf(this.tallies), rank: rankOf(this.tallies), valid, newHighscore: false };
@@ -559,12 +631,31 @@ export class PlayState extends State {
 
   draw(renderer) {
     this.stage.draw(renderer, this.camera);
-    if (!this.hudHidden) this.drawHud(renderer, this.hud);
+    if (!this.hudHidden) this.drawFadedHud(renderer);
     this.camera.drawCover(renderer);
+    this.songScript.draw(renderer);
+    if (!this.cutscene) return;
+    this.cutscene.draw(renderer);
+    if (!this.paused && !this.cutscene.done) this.drawPauseButton(renderer);
+  }
+
+  drawFadedHud(renderer) {
+    if (this.hudAlpha >= 1) {
+      this.drawHud(renderer, this.hud);
+      return;
+    }
+    if (this.hudAlpha <= 0) return;
+    renderer.pushLayer();
+    this.drawHud(renderer, this.hud);
+    renderer.popLayer('source-over', this.hudAlpha);
+  }
+
+  drawPauseButton(renderer) {
+    if (Input.touch && !Save.options.invisiblePause) this.pauseButton.draw(renderer, this.hud);
   }
 
   drawHud(renderer, hud) {
-    if (!this.paused) drawTouchZones(renderer, hud.matrix);
+    if (!this.paused && !this.cutscene && !Save.options.invisibleHitbox) drawTouchZones(renderer, hud.matrix);
     this.countdowns.draw(renderer, hud);
     this.bar.draw(renderer, hud);
     const { x, y, width, height } = this.fill;
@@ -577,11 +668,12 @@ export class PlayState extends State {
     this.popups.draw(renderer, hud);
     this.opponent.draw(renderer, hud);
     this.player.draw(renderer, hud);
-    if (Input.touch && !this.paused) this.pauseButton.draw(renderer, hud);
+    if (!this.paused && !this.cutscene) this.drawPauseButton(renderer);
   }
 
   destroy() {
     super.destroy();
+    for (const cutscene of Object.values(this.cutscenes)) cutscene?.destroy();
     removeEventListener('blur', this.onBlur);
     document.removeEventListener('visibilitychange', this.onVisibility);
     Input.zones = false;

@@ -16,4 +16,8 @@ export class SongScript {
   }
 
   noteEvent() {}
+
+  beatHit() {}
+
+  draw() {}
 }

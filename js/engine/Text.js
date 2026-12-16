@@ -98,6 +98,10 @@ export class AtlasText {
   }
 }
 
+const GUTTER = 2;
+const METRICS = { VCR: { ascent: 1800 / 2048, height: 2000 / 2048 }, 'Pixel Arial 11 Bold': { ascent: 1.125, height: 1.375 } };
+const RING = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
 const measure = document.createElement('canvas').getContext('2d');
 
 export class Text {
@@ -109,9 +113,11 @@ export class Text {
     this.weight = options.weight ?? '';
     this.color = options.color ?? '#ffffff';
     this.border = options.border ?? null;
-    this.borderSize = options.borderSize ?? 2;
+    this.borderSize = options.borderSize ?? 1;
+    this.shadow = options.shadow ?? null;
+    this.metrics = METRICS[this.font] ?? null;
     this.align = options.align ?? 'left';
-    this.lineHeight = options.lineHeight ?? 1;
+    this.lineHeight = options.lineHeight ?? this.metrics?.height ?? 1;
     this.spacing = options.spacing ?? 0;
     this.alpha = 1;
     this.angle = 0;
@@ -142,7 +148,7 @@ export class Text {
   }
 
   get height() {
-    return this.text.split('\n').length * this.size * this.lineHeight;
+    return this.text.split('\n').length * this.size * this.lineHeight + (this.metrics ? GUTTER * 2 : 0);
   }
 
   overlaps(point) {
@@ -166,7 +172,7 @@ export class Text {
   }
 
   get rasterKey() {
-    return `${this.css}|${this.color}|${this.border}|${this.borderSize}|${this.align}|${this.spacing}|${this.lineHeight}|${this.text}`;
+    return `${this.css}|${this.color}|${this.border}|${this.borderSize}|${this.shadow}|${this.align}|${this.spacing}|${this.lineHeight}|${this.text}`;
   }
 
   get bounds() {
@@ -179,18 +185,20 @@ export class Text {
   paint(target) {
     target.font = this.css;
     target.textAlign = this.align;
-    target.textBaseline = 'top';
+    target.textBaseline = this.metrics ? 'alphabetic' : 'top';
     if ('letterSpacing' in target) target.letterSpacing = `${this.spacing}px`;
-    this.text.split('\n').forEach((line, index) => {
-      const top = index * this.size * this.lineHeight;
-      if (this.border) {
-        target.lineJoin = 'round';
-        target.lineWidth = this.borderSize * 2;
-        target.strokeStyle = this.border;
-        target.strokeText(line, 0, top);
+    const left = this.metrics ? { left: GUTTER, right: -GUTTER, center: 0 }[this.align] : 0;
+    const top = this.metrics ? GUTTER + this.metrics.ascent * this.size : 0;
+    const write = (color, x, y) => {
+      target.fillStyle = color;
+      this.text.split('\n').forEach((line, index) => target.fillText(line, left + x, top + y + index * this.size * this.lineHeight));
+    };
+    if (this.shadow) write(this.shadow, GUTTER, GUTTER);
+    if (this.border) {
+      for (let distance = 1; distance <= this.borderSize; distance++) {
+        for (const [x, y] of RING) write(this.border, x * distance, y * distance);
       }
-      target.fillStyle = this.color;
-      target.fillText(line, 0, top);
-    });
+    }
+    write(this.color, 0, 0);
   }
 }

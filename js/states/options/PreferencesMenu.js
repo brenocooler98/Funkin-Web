@@ -62,6 +62,7 @@ export class PreferencesMenu {
     this.checkbox('naughtyness', 'Naughtyness', 'When enabled, raunchy content (such as swearing, etc.) is displayed.');
     this.checkbox('downscroll', 'Downscroll', 'When enabled, notes move downwards toward the strumline at the bottom of the screen.');
     this.percentage('strumlineBackground', 'Strumline Background', 'Show a semi-transparent background behind the strumline.');
+    this.checkbox('subtitles', 'Subtitles', 'When enabled, subtitles appear during some cutscenes.');
     if (Haptics.supported) {
       this.choice('haptics', 'Haptics', 'When enabled, the game plays haptic feedback effects.', ['All', 'Notes Only', 'None']);
       this.number('hapticsIntensity', 'Haptics Intensity', 'Intensity multiplier for all haptic feedback effects.', { min: 0.1, max: 5, step: 0.1, precision: 1 });

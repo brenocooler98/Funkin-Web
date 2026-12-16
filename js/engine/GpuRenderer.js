@@ -1,8 +1,8 @@
 import { HEIGHT, WIDTH } from '../config.js';
 import { Effects } from './Effects.js';
-import { IDENTITY, multiply, translate } from './Matrix.js';
+import { IDENTITY, translate } from './Matrix.js';
 import { Native } from './Native.js';
-import { NEUTRAL } from './Renderer.js';
+import { NEUTRAL, paintRaster, placeRaster, RASTER_LIMIT } from './Renderer.js';
 import { FRAGMENTS, VERTEX } from './Shaders.js';
 
 const SLOTS = 8;
@@ -12,7 +12,6 @@ const PLANE_WORD = 13;
 const FIRST_BACKDROP = 4;
 const LAST_BACKDROP = 8;
 const ERASE = 9;
-const RASTER_LIMIT = 160;
 const BLENDS = { add: 1, multiply: 2, screen: 3, overlay: 4, darken: 5, lighten: 6, hardlight: 7, difference: 8 };
 const ATTRIBUTES = [[4, 0], [2, 16], [4, 24], [4, 40, true], [4, 44, true]];
 const OPEN_PLANES = new Float32Array([0, 0, 1e6, 0, 0, 1e6, 0, 0, 1e6, 0, 0, 1e6]);
@@ -247,8 +246,9 @@ export class GpuRenderer {
     if (raster) {
       this.rasters.delete(key);
     } else {
-      raster = this.paintRaster(measure(), paint);
-      if (!raster) return;
+      raster = paintRaster(measure(), this.pixelScale, paint);
+      raster.id = this.upload(raster.canvas);
+      if (!raster.id) return;
       if (this.rasters.size >= RASTER_LIMIT) {
         const [oldest, { id }] = this.rasters.entries().next().value;
         this.rasters.delete(oldest);
@@ -256,25 +256,30 @@ export class GpuRenderer {
       }
     }
     this.rasters.set(key, raster);
-    const { id, x, y, width, height, scale } = raster;
-    const placed = multiply(matrix, [1 / scale, 0, 0, 1 / scale, x, y]);
-    if (!matrix[1] && Math.abs(matrix[0] - 1) < 0.001) {
-      placed[4] = Math.round(placed[4] * this.pixelScale) / this.pixelScale;
-      placed[5] = Math.round(placed[5] * this.pixelScale) / this.pixelScale;
-    }
-    this.quad(id, 0, 0, width, height, placed, alpha, BLENDS[blend] ?? 0, true, 0, NEUTRAL);
+    const { id, canvas } = raster;
+    this.quad(id, 0, 0, canvas.width, canvas.height, placeRaster(raster, matrix, this.pixelScale), alpha, BLENDS[blend] ?? 0, true, 0, NEUTRAL);
   }
 
-  paintRaster({ x, y, width, height }, paint) {
-    const scale = Math.min(this.pixelScale, 4096 / Math.max(width, height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.ceil(width * scale));
-    canvas.height = Math.max(1, Math.ceil(height * scale));
-    const context = canvas.getContext('2d');
-    context.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
-    paint(context, scale);
-    const id = this.upload(canvas);
-    return id ? { id, x, y, width: canvas.width, height: canvas.height, scale } : null;
+  drawVideo(element, matrix, alpha = 1) {
+    const { gl } = this;
+    const { videoWidth, videoHeight } = element;
+    let id = this.ids.get(element);
+    if (!id) {
+      id = this.register(this.createTexture());
+      this.api.texture(id, 1);
+      this.ids.set(element, id);
+      this.entries.get(id).image = element;
+    }
+    const entry = this.entries.get(id);
+    entry.frame = this.frame;
+    if (entry.time !== element.currentTime) {
+      entry.time = element.currentTime;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, entry.texture);
+      this.bound[0] = entry.texture;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, element);
+    }
+    this.quad(id, 0, 0, videoWidth, videoHeight, matrix, alpha, 0, true, 0, NEUTRAL);
   }
 
   layerAt(index) {

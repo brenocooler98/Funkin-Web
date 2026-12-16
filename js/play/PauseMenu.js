@@ -45,8 +45,27 @@ export class PauseMenu {
     this.music.play(Math.random() * this.music.length * 0.5);
   }
 
+  showCutscene() {
+    const { play } = this;
+    const { cutscene } = play;
+    const leave = (action) => () => {
+      play.resume();
+      action();
+    };
+    this.setEntries([
+      { text: 'Resume', action: () => play.resume() },
+      { text: `Skip ${cutscene.label}`, action: leave(() => cutscene.skip()) },
+      cutscene.restartable ? { text: `Restart ${cutscene.label}`, action: leave(() => cutscene.restart()) } : null,
+      { text: 'Exit to Menu', action: () => play.exit() }
+    ].filter(Boolean));
+  }
+
   showMain() {
     const { play } = this;
+    if (play.cutscene) {
+      this.showCutscene();
+      return;
+    }
     this.setEntries([
       { text: 'Resume', action: () => play.resume() },
       { text: 'Restart Song', action: () => play.restart() },

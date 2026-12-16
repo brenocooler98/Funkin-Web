@@ -12,6 +12,7 @@ import { Input } from '../engine/Input.js';
 import { wrap } from '../engine/MathUtil.js';
 import { Music, Sound, SoundEffects } from '../engine/Sound.js';
 import { Sprite } from '../engine/Sprite.js';
+import { Video } from '../engine/Video.js';
 import { BackButton } from './BackButton.js';
 import { FreeplayState } from './FreeplayState.js';
 import { MenuState } from './MenuState.js';
@@ -24,6 +25,7 @@ import { GRADIENT } from './freeplay/shared.js';
 
 const MUSIC = 'stayFunky';
 const MUSIC_BPM = 90;
+const INTRO = 'videos/videos/introSelect.mp4';
 const LOCKED = 'locked';
 const STATIC = 'static loop';
 const SOUNDS = ['CS_select', 'CS_confirm', 'CS_locked', 'CS_Lights', STATIC];
@@ -56,6 +58,8 @@ export class CharSelectState extends MenuState {
       SoundEffects.preload(SOUNDS),
       BackButton.load()
     ]);
+    this.intro = Save.seenCharSelect ? null : await Video.load(INTRO).catch(() => null);
+    if (this.intro) Music.stop();
   }
 
   image(name, x, y, scroll = 1) {
@@ -119,6 +123,13 @@ export class CharSelectState extends MenuState {
     this.fade = new BlueFade(0);
     this.focus = { x: WIDTH / 2, y: HEIGHT / 2 - 150 };
     this.static = new Sound(Assets.get(Paths.sound(STATIC)), { volume: 0.6, looped: true });
+    if (this.intro) this.intro.play(() => this.finishIntro());
+    else this.enter();
+  }
+
+  finishIntro() {
+    this.intro.destroy();
+    this.intro = null;
     this.enter();
   }
 
@@ -297,6 +308,10 @@ export class CharSelectState extends MenuState {
 
   update(elapsed) {
     super.update(elapsed);
+    if (this.intro) {
+      if (Input.justPressed('accept') || Input.justPressed('back') || Input.taps.length) this.intro.finish();
+      return;
+    }
     if (this.following) this.camera.follow({ x: WIDTH / 2 + this.cursor.x * 10, y: HEIGHT / 2 + this.cursor.y * 10 }, 0.01);
     else {
       this.camera.target = null;
@@ -329,6 +344,10 @@ export class CharSelectState extends MenuState {
 
   draw(renderer) {
     renderer.fill(0x000000, 1);
+    if (this.intro) {
+      this.intro.draw(renderer, Game.hud);
+      return;
+    }
     this.group.draw(renderer, this.camera);
     const hud = Game.hud;
     this.cursors.draw(renderer, hud);
@@ -343,5 +362,6 @@ export class CharSelectState extends MenuState {
   destroy() {
     super.destroy();
     this.static.destroy();
+    this.intro?.destroy();
   }
 }

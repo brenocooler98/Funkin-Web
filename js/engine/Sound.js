@@ -7,6 +7,10 @@ export const context = new Context({ latencyHint: 'interactive' });
 const master = context.createGain();
 master.connect(context.destination);
 
+export function connectElement(element) {
+  context.createMediaElementSource(element).connect(master);
+}
+
 export class Sound {
   constructor(buffer, { volume = 1, looped = false } = {}) {
     this.buffer = buffer;

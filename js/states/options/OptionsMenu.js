@@ -19,6 +19,7 @@ export class OptionsMenu {
     this.items = new MenuList(this.camera);
     this.back = new BackButton(WIDTH - 230, HEIGHT - 200, 0.7);
     this.prompt = null;
+    if (Input.touch) this.create('MOBILE OPTIONS', () => state.openPage('mobile'));
     this.create('PREFERENCES', () => state.openPage('preferences'));
     if (!Input.touch) this.create('CONTROLS', () => state.openPage('controls'));
     this.create('LAG ADJUSTMENT', () => state.openPage('offsets'));

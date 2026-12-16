@@ -19,6 +19,9 @@ const DEFAULT_OPTIONS = {
   autoFullscreen: false,
   offset: 0,
   strumlineBackground: 0,
+  subtitles: true,
+  invisibleHitbox: false,
+  invisiblePause: false,
   volume: 1
 };
 

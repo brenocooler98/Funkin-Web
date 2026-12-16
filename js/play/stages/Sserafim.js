@@ -72,6 +72,18 @@ export class Sserafim extends StageScript {
     }
   }
 
+  showSet(cutscene) {
+    this.show(cutscene ? [] : VISIBLE);
+    for (const name of ['truck', 'backTables', 'backStools', 'frontStool']) this.prop(name).visible = !cutscene;
+    for (const name of ['backTablesCutscene', 'burgerCutscene']) this.prop(name).visible = cutscene;
+    for (const dust of this.dust) dust.visible = !cutscene;
+    if (this.gf) this.gf.visible = !cutscene;
+    const floor = this.prop('fucker');
+    const path = Paths.image(cutscene ? 'sserafim:cutscene/floor-cutscene' : 'sserafim:floor');
+    const sheet = floor && Assets.get(`frames:${path}`);
+    if (sheet) floor.setSheet(sheet);
+  }
+
   get lineup() {
     const { yunjin, chaewon, eunchae } = this.girls;
     return [yunjin, this.dad, chaewon, eunchae, this.bf];
@@ -98,6 +110,7 @@ export class Sserafim extends StageScript {
     yunjin.danceEvery = 0;
     yunjin.locked = false;
     yunjin.playAnimation('doorclosed', true, true);
+    if (this.gf) this.gf.visible = true;
     this.dark.alpha = 0;
     tweens.cancel(this.dark);
     for (const name of ['solidCover', 'truckLight1', 'truckLight2', 'backLightColor', 'backLightWhite']) {

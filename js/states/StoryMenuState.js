@@ -68,7 +68,7 @@ export class StoryMenuState extends MenuState {
     this.scoreText = new Text(10, 10, '', 32);
     this.nameText = new Text(WIDTH - 10, 10, '', 32, { align: 'right' });
     this.nameText.alpha = 0.7;
-    this.tracks = new Text(WIDTH * 0.15, BANNER_Y + BANNER_HEIGHT + 44, '', 32, { align: 'center', color: '#e55777', lineHeight: 1.05 });
+    this.tracks = new Text(WIDTH * 0.15, BANNER_Y + BANNER_HEIGHT + 44, '', 32, { align: 'center', color: '#e55777' });
     const arrow = (x, side) => {
       const sprite = new Sprite(x, 480);
       sprite.setSheet(Assets.get(`frames:${ARROWS}`));

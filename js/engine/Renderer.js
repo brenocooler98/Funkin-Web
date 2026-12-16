@@ -99,6 +99,27 @@ function colorRegion(image, sx, sy, sw, sh, color) {
   return canvas;
 }
 
+export const RASTER_LIMIT = 160;
+
+export function paintRaster({ x, y, width, height }, pixelScale, paint) {
+  const scale = Math.min(pixelScale, 4096 / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(width * scale));
+  canvas.height = Math.max(1, Math.ceil(height * scale));
+  const context = canvas.getContext('2d');
+  context.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+  paint(context, scale);
+  return { canvas, x, y, scale };
+}
+
+export function placeRaster({ x, y, scale }, matrix, pixelScale) {
+  const placed = multiply(matrix, [1 / scale, 0, 0, 1 / scale, x, y]);
+  if (matrix[1] || Math.abs(matrix[0] - 1) >= 0.001) return placed;
+  placed[4] = Math.round(placed[4] * pixelScale) / pixelScale;
+  placed[5] = Math.round(placed[5] * pixelScale) / pixelScale;
+  return placed;
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -107,6 +128,7 @@ export class Renderer {
     this.pixelScale = 1;
     this.base = IDENTITY;
     this.layers = [];
+    this.rasters = new Map();
     this.depth = 0;
   }
 
@@ -115,6 +137,7 @@ export class Renderer {
       this.canvas.width = width;
       this.canvas.height = height;
       this.layers.length = 0;
+      this.rasters.clear();
     }
     this.pixelScale = width / WIDTH;
     this.base = [this.pixelScale, 0, 0, this.pixelScale, 0, 0];
@@ -215,10 +238,17 @@ export class Renderer {
   }
 
   raster(key, measure, matrix, alpha, blend, paint) {
-    const { target } = this;
-    target.save();
-    paint(this.apply(matrix, alpha, blend, true), this.pixelScale);
-    target.restore();
+    let raster = this.rasters.get(key);
+    this.rasters.delete(key);
+    raster ??= paintRaster(measure(), this.pixelScale, paint);
+    this.rasters.set(key, raster);
+    if (this.rasters.size > RASTER_LIMIT) this.rasters.delete(this.rasters.keys().next().value);
+    const { canvas } = raster;
+    this.draw(canvas, 0, 0, canvas.width, canvas.height, placeRaster(raster, matrix, this.pixelScale), alpha, blend);
+  }
+
+  drawVideo(element, matrix, alpha = 1) {
+    this.apply(matrix, alpha, null, true).drawImage(element, 0, 0);
   }
 
   warm() {}

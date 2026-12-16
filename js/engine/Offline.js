@@ -1,4 +1,5 @@
 import { Registry, Song } from '../data/Registry.js';
+import { songVideos } from '../play/cutscenes/index.js';
 import { deathStyle, EXPLOSION } from '../play/Deaths.js';
 import { Assets, Paths } from './Assets.js';
 
@@ -28,6 +29,7 @@ const MENU_PREFIXES = [
   'shared/music/offsetsLoop/',
   ...['menuBG', 'menuBGMagenta', 'menuDesat', 'checkboxThingie', 'backButton', 'digital_numbers', 'digital_numbers_pico', 'funkay'].map((name) => `preload/images/${name}.`),
   ...['fav', 'unfav', 'scrollMenu', 'confirmMenu', 'cancelMenu'].map((name) => `preload/sounds/${name}.`),
+  'videos/videos/introSelect.mp4',
   'fonts/YoureGone-Regular.otf'
 ];
 const PLAY_PREFIXES = [
@@ -40,7 +42,10 @@ const PLAY_PREFIXES = [
   'shared/music/breakfast-pico/',
   'shared/music/gameplay/',
   'shared/sounds/gameplay/',
-  'shared/sounds/missnote'
+  'shared/sounds/missnote',
+  'shared/sounds/ANGRY_TEXT_BOX.',
+  'preload/data/dialogue/',
+  'fonts/pixel.otf'
 ];
 const SKIPPED = /\/(ref|placement|charSelectTemp|bfChill|picoChill|gfChill|neneChill|randomChill)\.(png|xml)$/;
 const NAMES = { tutorial: 'Tutorial', weekend1: 'Weekend 1', sserafim: 'LE SSERAFIM' };
@@ -130,6 +135,8 @@ async function songFiles(song, variation) {
     ...song.voices(variation, playerVocals, player),
     ...song.voices(variation, opponentVocals, opponent),
     ...imageFiles('healthBar'),
+    'fonts/vcr-bmp.png',
+    'fonts/vcr-bmp.fnt',
     ...imageFiles('pauseButton'),
     ...stage.files,
     ...style,
@@ -158,6 +165,8 @@ async function weekFiles(level) {
   const add = (paths) => paths.forEach((path) => files.add(path));
   for (const id of level.songs) {
     const song = await Registry.loadSong(id);
+    add(songVideos(id));
+    add(listAll([`preload/data/songs/${id}/subtitles/`]));
     for (const [variation, { playData }] of Object.entries(song.metadata)) {
       const needed = await songFiles(song, variation);
       add(needed.files);

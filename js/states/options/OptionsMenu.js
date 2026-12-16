@@ -1,5 +1,6 @@
 import { HEIGHT, WIDTH } from '../../config.js';
 import { Input } from '../../engine/Input.js';
+import { Assets } from '../../engine/Assets.js';
 import { Install } from '../../engine/Install.js';
 import { SoundEffects } from '../../engine/Sound.js';
 import { BackButton } from '../BackButton.js';
@@ -21,6 +22,7 @@ export class OptionsMenu {
     this.create('PREFERENCES', () => state.openPage('preferences'));
     if (!Input.touch) this.create('CONTROLS', () => state.openPage('controls'));
     this.create('LAG ADJUSTMENT', () => state.openPage('offsets'));
+    if (Assets.cacheable) this.create('OFFLINE MODE', () => state.openPage('offline'));
     if (Install.available) this.create('INSTALL APP', () => this.install());
     this.create('CLEAR SAVE DATA', () => this.openClearPrompt());
     if (!Input.touch) this.create('EXIT', () => state.exit());

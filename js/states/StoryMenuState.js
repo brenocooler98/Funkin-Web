@@ -7,11 +7,13 @@ import { Frames } from '../engine/Frames.js';
 import { Game } from '../engine/Game.js';
 import { Input } from '../engine/Input.js';
 import { formatScore, smoothLerp, wrap } from '../engine/MathUtil.js';
+import { MISSING_MESSAGE, Offline } from '../engine/Offline.js';
 import { parseColor } from '../engine/Renderer.js';
 import { SoundEffects } from '../engine/Sound.js';
 import { Group, Sprite } from '../engine/Sprite.js';
 import { Text } from '../engine/Text.js';
 import { Bopper } from '../play/Bopper.js';
+import { Toast } from '../engine/Toast.js';
 import { BackButton } from './BackButton.js';
 import { MenuState } from './MenuState.js';
 
@@ -152,6 +154,12 @@ export class StoryMenuState extends MenuState {
 
   async confirm() {
     this.chosen = true;
+    if (!(await Offline.canPlay(this.level.songs, remembered.difficulty))) {
+      this.chosen = false;
+      SoundEffects.play('cancelMenu', 0.7);
+      Toast.show(MISSING_MESSAGE);
+      return;
+    }
     SoundEffects.play('confirmMenu', 0.7);
     for (const prop of this.props.members) if (prop.animation.has('confirm')) prop.playAnimation('confirm', true);
     const title = this.titles[this.index];

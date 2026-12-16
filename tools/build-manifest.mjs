@@ -14,11 +14,10 @@ async function api(path) {
 
 const commit = (await api(`commits/${ref}`)).sha;
 const tree = await api(`git/trees/${commit}?recursive=1`);
-const files = tree.tree
-  .filter((entry) => entry.type === 'blob')
-  .map((entry) => entry.path)
-  .filter((path) => /\.(png|xml|txt|json|ogg|mp3|ttf|otf)$/.test(path))
-  .filter((path) => !/^(exclude|videos|art)\//.test(path))
-  .sort();
+const entries = tree.tree
+  .filter(({ type, path }) => type === 'blob' && /\.(png|xml|txt|json|ogg|mp3|ttf|otf)$/.test(path) && !/^(exclude|videos|art)\//.test(path))
+  .map(({ path, size }) => [path, size])
+  .sort(([a], [b]) => (a < b ? -1 : 1));
+const files = Object.fromEntries(entries);
 
 await writeFile(new URL('../data/manifest.json', import.meta.url), `${JSON.stringify({ commit, files }, null, 1)}\n`);

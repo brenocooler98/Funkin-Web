@@ -8,9 +8,11 @@ import { Game } from '../engine/Game.js';
 import { Haptics } from '../engine/Haptics.js';
 import { Input } from '../engine/Input.js';
 import { randomFloat, randomInt, smoothLerp, wrap } from '../engine/MathUtil.js';
+import { MISSING_MESSAGE, Offline } from '../engine/Offline.js';
 import { Music, Sound, SoundEffects } from '../engine/Sound.js';
 import { Sprite } from '../engine/Sprite.js';
 import { AtlasText, Text } from '../engine/Text.js';
+import { Toast } from '../engine/Toast.js';
 import { BackButton } from './BackButton.js';
 import { MenuState, MENU_BPM } from './MenuState.js';
 import { AlbumRoll } from './freeplay/AlbumRoll.js';
@@ -323,16 +325,39 @@ export class FreeplayState extends MenuState {
     if (this.introDone && !this.chosen) this.card.beatHit(beat, this.conductor.bpm);
   }
 
+  refuse() {
+    this.chosen = false;
+    SoundEffects.play('cancelMenu', 0.7);
+    Toast.show(MISSING_MESSAGE);
+  }
+
+  async selectRandom() {
+    this.chosen = true;
+    const { difficulty } = remembered;
+    const playable = await Promise.all(this.capsules.map(({ song }) => (song ? Offline.canPlay([song.id], difficulty) : false)));
+    const options = playable.flatMap((ready, index) => (ready ? [index] : []));
+    if (!options.length) {
+      this.refuse();
+      return false;
+    }
+    this.select(options[randomInt(0, options.length - 1)]);
+    return true;
+  }
+
   async confirm() {
     if (!this.current.song) {
       if (this.capsules.length < 2) {
         SoundEffects.play('cancelMenu', 0.7);
         return;
       }
-      this.select(randomInt(1, this.capsules.length - 1));
+      if (!(await this.selectRandom())) return;
     }
-    this.chosen = true;
     const { song } = this.current;
+    this.chosen = true;
+    if (!(await Offline.canPlay([song.id], remembered.difficulty))) {
+      this.refuse();
+      return;
+    }
     SoundEffects.play('confirmMenu', 0.7);
     this.dj.confirm();
     for (const capsule of this.capsules) capsule.settle();

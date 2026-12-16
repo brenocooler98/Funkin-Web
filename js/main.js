@@ -7,6 +7,7 @@ import { Install } from './engine/Install.js';
 import { Offline } from './engine/Offline.js';
 import { context, SoundEffects, Volume } from './engine/Sound.js';
 import { AtlasText } from './engine/Text.js';
+import { Toast } from './engine/Toast.js';
 import { TitleState } from './states/TitleState.js';
 
 const boot = document.getElementById('boot');
@@ -87,6 +88,7 @@ async function main() {
   addEventListener('keydown', () => context.state !== 'running' && context.resume());
   document.addEventListener('fullscreenchange', () => Game.resize());
   await Game.switchState(title, { instant: true });
+  Offline.onFinished = (pack) => Toast.show(`${pack.name} is ready to play offline`);
   Install.onInstalled = () => Offline.saveMenus();
   if (installed) Offline.saveMenus();
 }

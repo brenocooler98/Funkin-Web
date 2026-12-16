@@ -6,6 +6,7 @@ import { Input } from './Input.js';
 import { Renderer } from './Renderer.js';
 import { Volume } from './Sound.js';
 import { Stickers } from './Stickers.js';
+import { Toast } from './Toast.js';
 
 const FADE_TIME = 0.35;
 
@@ -138,6 +139,7 @@ class GameManager {
     this.updateShortcuts();
     this.loader?.update(elapsed);
     Stickers.update(elapsed);
+    Toast.update(elapsed);
     if (Stickers.busy) Input.flush();
     const state = this.state;
     if (state) {
@@ -157,6 +159,7 @@ class GameManager {
     }
     if (this.fade > 0) renderer.fill(0x000000, Ease.sineInOut(this.fade));
     Stickers.draw(this.renderer);
+    Toast.draw(this.renderer);
     if (this.tray > 0) this.drawTray();
     if (Save.options.debugDisplay !== 'Off') this.drawDebug();
   }

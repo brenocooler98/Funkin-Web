@@ -13,6 +13,7 @@ It reads the same data files as the original game (characters, stages, note styl
 - The sticker transition when leaving a song
 - The original Options menu: Preferences, Controls and Lag Adjustment with calibration and test modes
 - Installable as an app on phones and computers
+- Offline mode: download single weeks or the whole game from the Options menu
 - Scores and ranks saved in the browser
 
 Not included yet: Weekend 1, the Pico mixes, character select, the rank animation in Freeplay, cutscenes, dialogue and the chart editor.
@@ -33,7 +34,7 @@ To publish it, open the repository settings, go to Pages and deploy the `main` b
 
 Open the published site and choose Install App on the first screen or in Options. On iPhone and iPad, open the Share menu and tap Add to Home Screen. Browsers only allow this over HTTPS or on `localhost`.
 
-The installed app opens without a connection. It saves the menus by itself, and each song works offline after it has been played once.
+The installed app opens without a connection. It saves the menus by itself. To play songs offline, open Options, Offline Mode and download the weeks you want. Selecting a downloaded week removes it.
 
 ## Controls
 

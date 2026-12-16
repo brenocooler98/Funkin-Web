@@ -1,11 +1,14 @@
 import { ASSET_REPO, CACHE_NAME } from '../config.js';
 
+const BUSY_DELAY = 8000;
+const PREFETCH_ATTEMPTS = 6;
+
 const store = new Map();
 const pending = new Map();
 
 let root = '';
 let commit = '';
-let files = new Set();
+let files = new Map();
 let local = false;
 let cache = null;
 let audioContext = null;
@@ -30,14 +33,16 @@ async function openCache() {
 
 async function request(url, attempts = 3) {
   for (let attempt = 1; ; attempt++) {
+    let delay = 600 * attempt;
     try {
       const response = await fetch(url);
       if (response.ok) return response;
+      if (response.status === 429) delay = BUSY_DELAY * attempt;
       if (response.status === 404 || attempt >= attempts) throw new Error(`${response.status} ${url}`);
     } catch (error) {
       if (attempt >= attempts) throw error;
     }
-    await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 }
 
@@ -81,7 +86,7 @@ export const Assets = {
     audioContext = context;
     const manifest = await (await request('data/manifest.json')).json();
     commit = manifest.commit;
-    files = new Set(manifest.files);
+    files = new Map(Object.entries(manifest.files));
     const override = new URLSearchParams(location.search).get('assets');
     local = override === 'local';
     root = local ? 'assets/' : `https://raw.githubusercontent.com/${ASSET_REPO}/${commit}/`;
@@ -94,10 +99,23 @@ export const Assets = {
     return Boolean(cache);
   },
 
+  size(path) {
+    return files.get(path) ?? 0;
+  },
+
+  async saved() {
+    if (!cache) return new Set();
+    return new Set((await cache.keys()).map(({ url }) => decodeURIComponent(url.slice(root.length))));
+  },
+
+  evict(path) {
+    return cache.delete(root + encode(path));
+  },
+
   async prefetch(path) {
     const url = root + encode(path);
     if (await cache.match(url)) return;
-    await cache.put(url, await request(url));
+    await cache.put(url, await request(url, PREFETCH_ATTEMPTS));
   },
 
   get soundExtension() {
@@ -109,7 +127,7 @@ export const Assets = {
   },
 
   list(prefix) {
-    return [...files].filter((path) => path.startsWith(prefix));
+    return [...files.keys()].filter((path) => path.startsWith(prefix));
   },
 
   image(path, persist = false) {

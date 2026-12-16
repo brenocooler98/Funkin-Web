@@ -1,6 +1,7 @@
 import { HEIGHT, WIDTH } from '../config.js';
 import { Save } from '../data/Save.js';
 import { Ease } from './Ease.js';
+import { Display } from './Display.js';
 import { Input } from './Input.js';
 import { Renderer } from './Renderer.js';
 import { Volume } from './Sound.js';
@@ -35,7 +36,8 @@ class GameManager {
   }
 
   resize() {
-    const ratio = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
+    Display.update();
+    const ratio = Math.min(Display.width / WIDTH, Display.height / HEIGHT);
     const width = Math.floor(WIDTH * ratio);
     const height = Math.floor(HEIGHT * ratio);
     this.canvas.style.width = `${width}px`;
@@ -97,8 +99,18 @@ class GameManager {
     this.fade = this.fade < this.fadeTarget ? Math.min(this.fadeTarget, this.fade + step) : Math.max(this.fadeTarget, this.fade - step);
   }
 
+  updateShortcuts() {
+    if (Input.captured) return;
+    if (Input.justPressed('fullscreen')) Display.toggleFullscreen();
+    if (!Input.justPressed('debugDisplay')) return;
+    const modes = ['Off', 'Simple', 'Advanced'];
+    Save.options.debugDisplay = modes[(modes.indexOf(Save.options.debugDisplay) + 1) % modes.length];
+    Save.flush();
+  }
+
   updateVolume(elapsed) {
     this.tray = Math.max(0, this.tray - elapsed);
+    if (Input.captured) return;
     let changed = true;
     if (Input.justPressed('volumeUp')) Volume.change(0.1);
     else if (Input.justPressed('volumeDown')) Volume.change(-0.1);
@@ -113,6 +125,7 @@ class GameManager {
   step(elapsed) {
     this.updateFade(elapsed);
     this.updateVolume(elapsed);
+    this.updateShortcuts();
     this.loader?.update(elapsed);
     const state = this.state;
     if (state) {
@@ -132,7 +145,7 @@ class GameManager {
     }
     if (this.fade > 0) renderer.fill(0x000000, Ease.sineInOut(this.fade));
     if (this.tray > 0) this.drawTray();
-    if (Save.options.showFps) this.drawFps();
+    if (Save.options.debugDisplay !== 'Off') this.drawDebug();
   }
 
   drawTray() {
@@ -144,13 +157,23 @@ class GameManager {
     }
   }
 
-  drawFps() {
-    const target = this.renderer.apply([1, 0, 0, 1, 10, 6], 0.8, null, true);
+  drawDebug() {
+    const lines = [`FPS: ${this.fps}`];
+    if (Save.options.debugDisplay === 'Advanced') {
+      const memory = performance.memory?.usedJSHeapSize;
+      if (memory) lines.push(`RAM: ${Math.round(memory / 1048576)}MB`);
+      lines.push(`Resolution: ${this.canvas.width}x${this.canvas.height}`, `State: ${this.state?.constructor.name ?? 'Loading'}`);
+      const conductor = this.state?.conductor;
+      if (conductor) lines.push(`BPM: ${Math.round(conductor.bpm)}`, `Beat: ${conductor.currentBeat}`);
+    }
+    const width = Math.max(...lines.map((line) => line.length)) * 9 + 16;
+    this.renderer.rect([1, 0, 0, 1, 4, 4], width, lines.length * 18 + 8, 0x000000, Save.options.debugDisplayBackground / 100);
+    const target = this.renderer.apply([1, 0, 0, 1, 12, 9], 1, null, true);
     target.font = '14px "VCR", monospace';
     target.textAlign = 'left';
     target.textBaseline = 'top';
     target.fillStyle = '#ffffff';
-    target.fillText(`FPS: ${this.fps}`, 0, 0);
+    lines.forEach((line, index) => target.fillText(line, 0, index * 18));
   }
 
   loop(time) {

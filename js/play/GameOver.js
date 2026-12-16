@@ -1,8 +1,11 @@
+import { Save } from '../data/Save.js';
 import { Paths, Assets } from '../engine/Assets.js';
 import { Input } from '../engine/Input.js';
 import { randomInt, smoothLerp } from '../engine/MathUtil.js';
 import { Sound, SoundEffects } from '../engine/Sound.js';
 import { TweenManager } from '../engine/Tween.js';
+
+const CENSORED_QUOTES = [1, 3, 8, 13, 17, 21];
 
 const suffixOf = (pixel) => (pixel ? '-pixel' : '');
 
@@ -26,7 +29,9 @@ export class GameOver {
 
   async load() {
     if (this.play.bf.id !== 'bf-holding-gf') return;
-    this.quote = `jeffGameover/jeffGameover-${randomInt(1, 25)}`;
+    let line = randomInt(1, 25);
+    while (!Save.options.naughtyness && CENSORED_QUOTES.includes(line)) line = randomInt(1, 25);
+    this.quote = `jeffGameover/jeffGameover-${line}`;
     SoundEffects.preload([this.quote], 'week7');
   }
 

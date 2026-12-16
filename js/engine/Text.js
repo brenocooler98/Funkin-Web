@@ -130,6 +130,17 @@ export class Text {
     return Math.max(...this.text.split('\n').map((line) => measure.measureText(line).width + this.spacing * line.length));
   }
 
+  wrap(text, limit) {
+    measure.font = this.css;
+    const lines = [];
+    for (const word of text.split(' ')) {
+      const candidate = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && measure.measureText(candidate).width <= limit) lines[lines.length - 1] = candidate;
+      else lines.push(word);
+    }
+    return lines.join('\n');
+  }
+
   get height() {
     return this.text.split('\n').length * this.size * this.lineHeight;
   }

@@ -1,24 +1,30 @@
-import { WIDTH, HEIGHT } from '../config.js';
+import { HEIGHT, WIDTH } from '../config.js';
+import { Display } from './Display.js';
 
 export const DEFAULT_BINDS = {
   left: ['KeyD', 'ArrowLeft'],
   down: ['KeyF', 'ArrowDown'],
   up: ['KeyJ', 'ArrowUp'],
-  right: ['KeyK', 'ArrowRight']
-};
-
-const ACTIONS = {
-  uiLeft: ['ArrowLeft', 'KeyA'],
-  uiDown: ['ArrowDown', 'KeyS'],
-  uiUp: ['ArrowUp', 'KeyW'],
-  uiRight: ['ArrowRight', 'KeyD'],
-  accept: ['Enter', 'NumpadEnter', 'Space', 'KeyZ'],
-  back: ['Escape', 'Backspace', 'KeyX'],
-  pause: ['Enter', 'Escape', 'KeyP'],
-  reset: ['KeyR'],
+  right: ['KeyK', 'ArrowRight'],
+  uiLeft: ['KeyA', 'ArrowLeft'],
+  uiDown: ['KeyS', 'ArrowDown'],
+  uiUp: ['KeyW', 'ArrowUp'],
+  uiRight: ['KeyD', 'ArrowRight'],
+  accept: ['KeyZ', 'Space'],
+  back: ['KeyX', 'Backspace'],
+  pause: ['KeyP', null],
+  reset: ['KeyR', null],
+  fullscreen: ['F11', null],
   volumeUp: ['Equal', 'NumpadAdd'],
   volumeDown: ['Minus', 'NumpadSubtract'],
-  mute: ['Digit0', 'Numpad0']
+  mute: ['Digit0', 'Numpad0'],
+  debugDisplay: ['F3', null]
+};
+
+const FIXED_BINDS = {
+  accept: ['Enter', 'NumpadEnter'],
+  back: ['Escape'],
+  pause: ['Enter', 'Escape']
 };
 
 export const DIRECTIONS = ['left', 'down', 'up', 'right'];
@@ -31,12 +37,14 @@ class InputManager {
     this.held = new Set();
     this.pressed = new Set();
     this.queue = [];
+    this.presses = [];
     this.pointers = new Map();
     this.taps = [];
     this.swipe = null;
     this.drag = 0;
     this.wheel = 0;
     this.lastKey = null;
+    this.captured = false;
     this.touch = matchMedia('(pointer: coarse)').matches;
     this.zones = false;
     this.zoneFilter = null;
@@ -59,17 +67,22 @@ class InputManager {
     addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
+  isBound(code) {
+    return Object.values(this.binds).some((keys) => keys.includes(code));
+  }
+
   direction(code) {
     return DIRECTIONS.findIndex((name) => this.binds[name].includes(code));
   }
 
   keyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Backspace', 'Tab'].includes(event.code)) event.preventDefault();
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Backspace', 'Tab'].includes(event.code) || (/^F\d+$/.test(event.code) && this.isBound(event.code))) event.preventDefault();
     if (event.repeat) return;
     this.touch = false;
     this.lastKey = event.code;
     this.held.add(event.code);
+    this.presses.push({ time: event.timeStamp, point: null });
     this.pressed.add(event.code);
     const direction = this.direction(event.code);
     if (direction >= 0) this.queue.push({ direction, key: event.code, down: true, time: event.timeStamp });
@@ -95,21 +108,22 @@ class InputManager {
   }
 
   locate(event) {
-    const rect = this.canvas.getBoundingClientRect();
-    return { x: ((event.clientX - rect.left) / rect.width) * WIDTH, y: ((event.clientY - rect.top) / rect.height) * HEIGHT };
+    const point = Display.locate(event);
+    const { offsetLeft, offsetTop, clientWidth, clientHeight } = this.canvas;
+    return { x: ((point.x - offsetLeft) / clientWidth) * WIDTH, y: ((point.y - offsetTop) / clientHeight) * HEIGHT };
   }
 
-  zoneOf(x) {
-    const width = this.canvas.parentElement.clientWidth;
-    return Math.max(0, Math.min(3, Math.floor((x / width) * 4)));
+  zoneOf(event) {
+    return Math.max(0, Math.min(3, Math.floor((Display.locate(event).x / Display.width) * 4)));
   }
 
   pointerDown(event) {
     const point = this.locate(event);
     this.touch = event.pointerType !== 'mouse';
-    const pointer = { start: point, last: point, moved: false, zone: -1, key: `pointer${event.pointerId}` };
+    this.presses.push({ time: event.timeStamp, point });
+    const pointer = { start: point, last: point, current: point, moved: false, zone: -1, key: `pointer${event.pointerId}` };
     if (this.zones && this.touch && !this.zoneFilter?.(point)) {
-      pointer.zone = this.zoneOf(event.clientX);
+      pointer.zone = this.zoneOf(event);
       this.queue.push({ direction: pointer.zone, key: pointer.key, down: true, time: event.timeStamp });
     }
     this.pointers.set(event.pointerId, pointer);
@@ -119,8 +133,9 @@ class InputManager {
     const pointer = this.pointers.get(event.pointerId);
     if (!pointer) return;
     const point = this.locate(event);
+    pointer.current = point;
     if (pointer.zone >= 0) {
-      const zone = this.zoneOf(event.clientX);
+      const zone = this.zoneOf(event);
       if (zone !== pointer.zone) {
         this.queue.push({ direction: pointer.zone, key: pointer.key, down: false, time: event.timeStamp });
         this.queue.push({ direction: zone, key: pointer.key, down: true, time: event.timeStamp });
@@ -155,16 +170,27 @@ class InputManager {
     }
   }
 
+  codes(action) {
+    return [...this.binds[action], ...(FIXED_BINDS[action] ?? [])];
+  }
+
   justPressed(action) {
-    return ACTIONS[action].some((code) => this.pressed.has(code));
+    return this.codes(action).some((code) => this.pressed.has(code));
   }
 
   isHeld(action) {
-    return ACTIONS[action].some((code) => this.held.has(code));
+    return this.codes(action).some((code) => this.held.has(code));
   }
 
   tapped(sprite) {
     return this.taps.some((point) => sprite.overlaps(point));
+  }
+
+  isTouching(sprite) {
+    for (const pointer of this.pointers.values()) {
+      if (sprite.overlaps(pointer.current)) return true;
+    }
+    return false;
   }
 
   zoneHeld(index) {
@@ -193,6 +219,7 @@ class InputManager {
   flush() {
     this.pressed.clear();
     this.queue.length = 0;
+    this.presses.length = 0;
     this.taps.length = 0;
     this.swipe = null;
     this.drag = 0;

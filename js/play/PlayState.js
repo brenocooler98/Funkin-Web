@@ -7,6 +7,7 @@ import { Conductor } from '../engine/Conductor.js';
 import { Ease, stepped } from '../engine/Ease.js';
 import { Frames } from '../engine/Frames.js';
 import { Game } from '../engine/Game.js';
+import { Haptics } from '../engine/Haptics.js';
 import { Input } from '../engine/Input.js';
 import { clamp, formatScore, lerp, randomFloat, randomInt } from '../engine/MathUtil.js';
 import { multiply } from '../engine/Matrix.js';
@@ -14,6 +15,7 @@ import { context, Music, Sound, SoundEffects } from '../engine/Sound.js';
 import { Group, Sprite } from '../engine/Sprite.js';
 import { State } from '../engine/State.js';
 import { Text } from '../engine/Text.js';
+import { drawTouchZones } from '../engine/TouchZones.js';
 import { Character } from './Character.js';
 import { GameOver } from './GameOver.js';
 import { HealthIcon } from './HealthIcon.js';
@@ -26,7 +28,6 @@ import { Stage } from './Stage.js';
 import { Strumline } from './Strumline.js';
 
 const DRIFT_THRESHOLD = 65;
-const ZONE_COLORS = [0xc24b99, 0x00ffff, 0x12fa05, 0xf9393f];
 
 export class PlayState extends State {
   constructor(params) {
@@ -105,7 +106,7 @@ export class PlayState extends State {
     this.startCountdown();
     Input.zones = true;
     Input.zoneFilter = (point) => this.pauseButton.overlaps(point);
-    this.onBlur = () => this.pause();
+    this.onBlur = () => Save.options.autoPause && this.pause();
     this.onVisibility = () => document.hidden && this.pause();
     addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -319,6 +320,7 @@ export class PlayState extends State {
 
   hitNote(note, difference) {
     const rating = judgeNote(difference);
+    Haptics.note();
     const breaks = rating === 'bad' || rating === 'shit';
     this.bf.noteHit(note);
     this.player.hit(note, !breaks);
@@ -513,19 +515,10 @@ export class PlayState extends State {
     PlayLauncher.results({ ...this.params, result: total, title: story.name });
   }
 
-  drawZones(renderer) {
-    if (!Input.touch || this.paused) return;
-    const matrix = this.hud.matrix;
-    for (let index = 0; index < 4; index++) {
-      const held = Input.zoneHeld(index);
-      renderer.rect(multiply(matrix, [1, 0, 0, 1, (WIDTH / 4) * index, 0]), WIDTH / 4, HEIGHT, ZONE_COLORS[index], held ? 0.16 : 0.03);
-    }
-  }
-
   draw(renderer) {
     this.stage.draw(renderer, this.camera);
-    this.drawZones(renderer);
     const hud = this.hud;
+    if (!this.paused) drawTouchZones(renderer, hud.matrix);
     this.countdowns.draw(renderer, hud);
     this.bar.draw(renderer, hud);
     const { x, y, width, height } = this.fill;

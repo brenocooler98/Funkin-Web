@@ -4,8 +4,10 @@ function finish(image, frames) {
   return { image, frames };
 }
 
+const escapeAttributes = (text) => text.replace(/&(?!#?\w+;)/g, '&amp;').replace(/="<(?=[^"]*")/g, '="&lt;');
+
 function parseSparrow(text) {
-  const document = new DOMParser().parseFromString(text, 'text/xml');
+  const document = new DOMParser().parseFromString(escapeAttributes(text), 'text/xml');
   return [...document.getElementsByTagName('SubTexture')].map((node) => {
     const number = (name, fallback = 0) => (node.hasAttribute(name) ? parseFloat(node.getAttribute(name)) : fallback);
     const rotated = node.getAttribute('rotated') === 'true';

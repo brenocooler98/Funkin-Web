@@ -59,7 +59,7 @@ export class ResultState extends State {
     Assets.purge();
     Music.stop();
     const player = await Assets.json(Paths.data('players/bf.json'), true);
-    const entries = player.results[DATA_KEYS[this.result.rank]].filter((entry) => entry.filter !== 'naughty');
+    const entries = player.results[DATA_KEYS[this.result.rank]].filter((entry) => !entry.filter || entry.filter === 'both' || entry.filter === (Save.options.naughtyness ? 'naughty' : 'safe'));
     this.entries = entries.map((entry) => ({ ...entry, path: entry.assetPath ?? SCRIPTED[entry.scriptClass] }));
     await Promise.all([
       ...SHEETS.map((name) => Frames.sparrow(`${ROOT}${name}.png`)),

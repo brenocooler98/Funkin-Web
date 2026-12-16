@@ -3,6 +3,7 @@ import { DEFAULT_BINDS } from '../engine/Input.js';
 const KEY = 'funkin-web-save';
 
 const DEFAULT_OPTIONS = {
+  naughtyness: true,
   downscroll: false,
   ghostTapping: true,
   flashing: true,
@@ -10,7 +11,12 @@ const DEFAULT_OPTIONS = {
   botplay: false,
   practice: false,
   lowQuality: false,
-  showFps: false,
+  haptics: 'All',
+  hapticsIntensity: 1,
+  debugDisplay: 'Off',
+  debugDisplayBackground: 50,
+  autoPause: true,
+  autoFullscreen: false,
   offset: 0,
   strumlineBackground: 0,
   volume: 1
@@ -28,9 +34,11 @@ function read() {
 
 const stored = read();
 
+const loadBinds = (saved = {}) => Object.fromEntries(Object.entries(DEFAULT_BINDS).map(([name, keys]) => [name, [0, 1].map((index) => (saved[name] ? (saved[name][index] ?? null) : keys[index]))]));
+
 export const Save = {
   options: { ...DEFAULT_OPTIONS, ...stored.options },
-  binds: { ...structuredClone(DEFAULT_BINDS), ...stored.binds },
+  binds: loadBinds(stored.binds),
   songs: stored.songs ?? {},
   levels: stored.levels ?? {},
 
@@ -73,7 +81,9 @@ export const Save = {
     return best;
   },
 
-  clearScores() {
+  clearData() {
+    Object.assign(Save.options, DEFAULT_OPTIONS);
+    Save.binds = loadBinds();
     Save.songs = {};
     Save.levels = {};
     Save.flush();

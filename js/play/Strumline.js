@@ -105,6 +105,10 @@ export class Strumline {
     for (const receptor of this.receptors) receptor.play('static');
   }
 
+  get width() {
+    return SPACING * 4 - 8;
+  }
+
   xOf(direction) {
     return this.x + direction * SPACING;
   }

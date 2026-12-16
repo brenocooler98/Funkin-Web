@@ -1,5 +1,6 @@
 import { Save } from './data/Save.js';
 import { Assets } from './engine/Assets.js';
+import { Display } from './engine/Display.js';
 import { Game } from './engine/Game.js';
 import { Input } from './engine/Input.js';
 import { context, SoundEffects, Volume } from './engine/Sound.js';
@@ -16,16 +17,6 @@ function showError(error) {
   button.textContent = 'RELOAD';
   button.onclick = () => location.reload();
   status.textContent = `Could not load the game files. Check your connection and try again. (${error.message})`;
-}
-
-async function enterFullscreen() {
-  if (!Input.touch || document.fullscreenElement) return;
-  try {
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await screen.orientation.lock('landscape');
-  } catch {
-    return;
-  }
 }
 
 function waitForGesture() {
@@ -47,6 +38,7 @@ function waitForGesture() {
 }
 
 async function main() {
+  Display.attach(document.getElementById('stage'));
   Input.binds = Save.binds;
   Volume.level = Save.options.volume;
   Volume.apply();
@@ -63,7 +55,7 @@ async function main() {
   button.focus();
   await waitForGesture();
   await context.resume();
-  await enterFullscreen();
+  if (Input.touch || Save.options.autoFullscreen) await Display.enterFullscreen();
   boot.hidden = true;
   Game.onError = showError;
   Game.start(document.getElementById('game'));

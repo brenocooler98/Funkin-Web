@@ -8,7 +8,8 @@ It reads the same data files as the original game (characters, stages, note styl
 
 - Title screen, Story Mode, Freeplay, Options, Credits and Results
 - Tutorial and Weeks 1 to 7, with the Easy, Normal, Hard, Erect and Nightmare charts
-- Keyboard and touch controls, downscroll, ghost tapping, bot play, practice mode, audio offset and key binds
+- Keyboard and touch controls, always in landscape, even when the phone is held upright
+- The original Options menu: Preferences, Controls and Lag Adjustment with calibration and test modes
 - Scores and ranks saved in the browser
 
 Not included yet: Weekend 1, the Pico mixes, cutscenes, dialogue and the chart editor.
@@ -34,6 +35,10 @@ To publish it, open the repository settings, go to Pages and deploy the `main` b
 | Pause | Enter, Escape or P | Pause button |
 | Instant retry | R | |
 | Volume | Minus, equal and 0 | |
+| Fullscreen | F11 | |
+| Debug display | F3 | |
+
+Every key can be changed in Options, Controls.
 
 ## Assets
 

@@ -4,14 +4,24 @@ import { Camera } from './Camera.js';
 import { Ease } from './Ease.js';
 import { Display } from './Display.js';
 import { Input } from './Input.js';
+import { Effects } from './Effects.js';
+import { GpuRenderer } from './GpuRenderer.js';
 import { Renderer } from './Renderer.js';
 import { Volume } from './Sound.js';
 import { Stickers } from './Stickers.js';
+import { Text } from './Text.js';
 import { Toast } from './Toast.js';
 
 const FADE_TIME = 0.35;
 
 const MAX_PIXELS = 1920;
+
+function createRenderer(canvas) {
+  const choice = new URLSearchParams(location.search).get('renderer');
+  const gpu = choice === 'canvas' ? null : GpuRenderer.create(canvas, choice === 'gpu');
+  Effects.enabled = Boolean(gpu);
+  return gpu ?? new Renderer(canvas);
+}
 
 class GameManager {
   constructor() {
@@ -32,7 +42,8 @@ class GameManager {
 
   start(canvas) {
     this.canvas = canvas;
-    this.renderer = new Renderer(canvas);
+    this.renderer = createRenderer(canvas);
+    this.debugText = new Text(12, 9, '', 14, { lineHeight: 18 / 14 });
     Input.attach(canvas);
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -89,6 +100,8 @@ class GameManager {
     }
     Input.flush();
     next.create();
+    this.renderer.collect();
+    this.renderer.warm(next.images);
     this.state = next;
     this.switching = false;
     this.fadeTo(0);
@@ -164,6 +177,7 @@ class GameManager {
     Toast.draw(this.renderer);
     if (this.tray > 0) this.drawTray();
     if (Save.options.debugDisplay !== 'Off') this.drawDebug();
+    renderer.end();
   }
 
   drawTray() {
@@ -180,18 +194,14 @@ class GameManager {
     if (Save.options.debugDisplay === 'Advanced') {
       const memory = performance.memory?.usedJSHeapSize;
       if (memory) lines.push(`RAM: ${Math.round(memory / 1048576)}MB`);
-      lines.push(`Resolution: ${this.canvas.width}x${this.canvas.height}`, `State: ${this.state?.constructor.name ?? 'Loading'}`);
+      lines.push(`Renderer: ${this.renderer instanceof GpuRenderer ? 'Rust + WebGL' : 'Canvas'}`, `Resolution: ${this.canvas.width}x${this.canvas.height}`, `State: ${this.state?.constructor.name ?? 'Loading'}`);
       const conductor = this.state?.conductor;
       if (conductor) lines.push(`BPM: ${Math.round(conductor.bpm)}`, `Beat: ${conductor.currentBeat}`);
     }
     const width = Math.max(...lines.map((line) => line.length)) * 9 + 16;
     this.renderer.rect([1, 0, 0, 1, 4, 4], width, lines.length * 18 + 8, 0x000000, Save.options.debugDisplayBackground / 100);
-    const target = this.renderer.apply([1, 0, 0, 1, 12, 9], 1, null, true);
-    target.font = '14px "VCR", monospace';
-    target.textAlign = 'left';
-    target.textBaseline = 'top';
-    target.fillStyle = '#ffffff';
-    lines.forEach((line, index) => target.fillText(line, 0, index * 18));
+    this.debugText.text = lines.join('\n');
+    this.debugText.draw(this.renderer, this.hud);
   }
 
   loop(time) {

@@ -161,7 +161,22 @@ export class Text {
     const radians = (this.angle * Math.PI) / 180;
     const cos = Math.cos(radians) * base[0];
     const sin = Math.sin(radians) * base[0];
-    const target = renderer.apply([cos, sin, -sin, cos, base[0] * x + base[4], base[3] * y + base[5]], this.alpha, null, true);
+    const matrix = [cos, sin, -sin, cos, base[0] * x + base[4], base[3] * y + base[5]];
+    renderer.raster(this.rasterKey, () => this.bounds, matrix, this.alpha, null, (target) => this.paint(target));
+  }
+
+  get rasterKey() {
+    return `${this.css}|${this.color}|${this.border}|${this.borderSize}|${this.align}|${this.spacing}|${this.lineHeight}|${this.text}`;
+  }
+
+  get bounds() {
+    const { width } = this;
+    const pad = this.size * 0.3 + (this.border ? this.borderSize : 0);
+    const left = this.align === 'right' ? -width : this.align === 'center' ? -width / 2 : 0;
+    return { x: left - pad, y: -pad, width: width + pad * 2, height: this.height + pad * 2 };
+  }
+
+  paint(target) {
     target.font = this.css;
     target.textAlign = this.align;
     target.textBaseline = 'top';
@@ -177,6 +192,5 @@ export class Text {
       target.fillStyle = this.color;
       target.fillText(line, 0, top);
     });
-    if ('letterSpacing' in target) target.letterSpacing = '0px';
   }
 }

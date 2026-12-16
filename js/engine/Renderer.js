@@ -190,4 +190,40 @@ export class Renderer {
     this.target.globalAlpha = alpha;
     this.target.drawImage(layer.canvas, 0, 0);
   }
+
+  lines(color, width, alpha, points, dx, dy) {
+    const target = this.apply(IDENTITY, alpha, null, true);
+    target.strokeStyle = cssColor(color);
+    target.lineWidth = width;
+    target.beginPath();
+    for (const { x, y } of points) {
+      target.moveTo(x, y);
+      target.lineTo(x + dx, y + dy);
+    }
+    target.stroke();
+  }
+
+  clip(matrix, points, callback) {
+    const { target } = this;
+    target.save();
+    this.apply(matrix, 1, null, true);
+    target.beginPath();
+    points.forEach(([x, y], index) => (index ? target.lineTo(x, y) : target.moveTo(x, y)));
+    target.clip();
+    callback();
+    target.restore();
+  }
+
+  raster(key, measure, matrix, alpha, blend, paint) {
+    const { target } = this;
+    target.save();
+    paint(this.apply(matrix, alpha, blend, true), this.pixelScale);
+    target.restore();
+  }
+
+  warm() {}
+
+  collect() {}
+
+  end() {}
 }

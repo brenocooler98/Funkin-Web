@@ -5,6 +5,7 @@ import { Game } from './engine/Game.js';
 import { Input } from './engine/Input.js';
 import { Install } from './engine/Install.js';
 import { Offline } from './engine/Offline.js';
+import { Native } from './engine/Native.js';
 import { context, SoundEffects, Volume } from './engine/Sound.js';
 import { AtlasText } from './engine/Text.js';
 import { Toast } from './engine/Toast.js';
@@ -40,7 +41,7 @@ async function main() {
   Volume.level = Save.options.volume;
   Volume.apply();
   unlock();
-  await Assets.init(context);
+  await Promise.all([Assets.init(context), Native.load()]);
   await Promise.all([
     Assets.font('VCR', 'fonts/vcr.ttf'),
     Assets.font('5by7', 'fonts/5by7.ttf'),

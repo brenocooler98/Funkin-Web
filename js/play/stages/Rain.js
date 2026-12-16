@@ -1,6 +1,6 @@
 import { HEIGHT, WIDTH } from '../../config.js';
 import { Save } from '../../data/Save.js';
-import { IDENTITY } from '../../engine/Matrix.js';
+import { parseColor } from '../../engine/Renderer.js';
 
 const LAYERS = [
   { share: 0.5, length: 26, speed: 900, width: 1.2, alpha: 0.3 },
@@ -12,7 +12,7 @@ const SLANT = 0.16;
 
 export class Rain {
   constructor(color) {
-    this.color = color;
+    this.color = parseColor(color);
     this.intensity = 0;
     this.timeScale = 1;
     this.zIndex = 8000;
@@ -38,17 +38,8 @@ export class Rain {
   }
 
   draw(renderer) {
-    for (const layer of this.layers) {
-      if (!layer.drops.length) continue;
-      const target = renderer.apply(IDENTITY, layer.alpha, null, true);
-      target.strokeStyle = this.color;
-      target.lineWidth = layer.width;
-      target.beginPath();
-      for (const { x, y } of layer.drops) {
-        target.moveTo(x, y);
-        target.lineTo(x - layer.length * SLANT, y + layer.length);
-      }
-      target.stroke();
+    for (const { drops, width, alpha, length } of this.layers) {
+      if (drops.length) renderer.lines(this.color, width, alpha, drops, -length * SLANT, length);
     }
   }
 }

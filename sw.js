@@ -1,5 +1,5 @@
 const CACHE = 'funkin-web-shell';
-const ENTRY = ['./', 'app.webmanifest', 'css/style.css', 'data/manifest.json', 'icons/icon.svg', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'js/main.js'];
+const ENTRY = ['./', 'app.webmanifest', 'css/style.css', 'data/manifest.json', 'icons/icon.svg', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'js/main.js', 'wasm/engine.wasm'];
 const IMPORTS = /(?:from\s*|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
 
 const request = (url) => fetch(url, { cache: 'no-cache' });

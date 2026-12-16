@@ -11,11 +11,13 @@ export class Nametag {
     this.x = 1008;
     this.y = 100;
     this.time = Infinity;
+    this.character = character;
     this.image = Assets.get(nametagPath(character));
-    this.canvas = document.createElement('canvas');
+    this.mosaics = new Map();
   }
 
   show(character) {
+    this.character = character;
     this.image = Assets.get(nametagPath(character));
     this.time = 0;
   }
@@ -24,8 +26,21 @@ export class Nametag {
     this.time += elapsed;
   }
 
+  mosaic(blocks) {
+    const key = `${this.character}${blocks}`;
+    if (!this.mosaics.has(key)) {
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = blocks;
+      const context = canvas.getContext('2d');
+      context.imageSmoothingEnabled = false;
+      context.drawImage(this.image, 0, 0, canvas.width, canvas.height);
+      this.mosaics.set(key, canvas);
+    }
+    return this.mosaics.get(key);
+  }
+
   draw(renderer, camera) {
-    const { image, canvas } = this;
+    const { image } = this;
     if (!image) return;
     const width = image.width * SCALE;
     const height = image.height * SCALE;
@@ -36,10 +51,7 @@ export class Nametag {
       renderer.draw(image, 0, 0, image.width, image.height, [a * SCALE, 0, 0, d * SCALE, matrix[4], matrix[5]]);
       return;
     }
-    [canvas.width, canvas.height] = blocks;
-    const context = canvas.getContext('2d');
-    context.imageSmoothingEnabled = false;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const canvas = this.mosaic(blocks);
     renderer.draw(canvas, 0, 0, canvas.width, canvas.height, [(a * width) / canvas.width, 0, 0, (d * height) / canvas.height, matrix[4], matrix[5]], 1, null, false);
   }
 }

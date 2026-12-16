@@ -1,6 +1,6 @@
 # Funkin Web
 
-An unofficial Friday Night Funkin' engine for the browser, written in plain HTML, CSS and JavaScript. No build step and no dependencies.
+An unofficial Friday Night Funkin' engine for the browser, written in plain HTML, CSS and JavaScript, with a renderer core in Rust. The compiled WebAssembly file is in the repository, so running the site needs no build step and no dependencies.
 
 It reads the same data files as the original game (characters, stages, note styles, levels, charts) and rebuilds its behaviour: scoring, health, camera events, stage effects, Adobe Animate characters, menus and results.
 
@@ -66,11 +66,25 @@ git clone https://github.com/FunkinCrew/Funkin.assets assets
 
 `data/manifest.json` pins the asset version. Update it with `node tools/build-manifest.mjs`.
 
+## Rendering
+
+Each frame, the Rust code in `rust` joins the sprites into a few batches and WebGL 2 draws them. Color effects run in the shader. Browsers without WebGL 2 or without a graphics card use the Canvas renderer. The Advanced debug display shows which one is active, and `?renderer=gpu` or `?renderer=canvas` forces one.
+
+After changing the Rust code, rebuild it. This needs Rust with the `wasm32-unknown-unknown` target, and uses `wasm-opt` when it is installed:
+
+```
+cd rust && cargo test && cd ..
+./tools/build-wasm.sh
+```
+
+After adding or removing a JavaScript file, run `node tools/build-preload.mjs` to update the preload list in `index.html`.
+
 ## Structure
 
 | Folder | Contents |
 | --- | --- |
-| `js/engine` | Renderer, sprites, Animate atlases, audio, input, tweens |
+| `rust` | Draw batching, culling and color math, compiled to `wasm/engine.wasm` |
+| `js/engine` | WebGL and Canvas renderers, sprites, Animate atlases, audio, input, tweens |
 | `js/data` | Save data, songs, levels and characters |
 | `js/play` | Gameplay, strumlines, characters, events |
 | `js/play/stages` | Scripted behaviour of each stage |

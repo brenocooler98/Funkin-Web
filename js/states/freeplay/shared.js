@@ -12,16 +12,7 @@ export const sheetOf = (name) => Assets.get(`frames:${ROOT}${name}.png`);
 
 export const styleSheet = (asset) => Assets.get(`frames:preload/images/${asset}.png`);
 
-export function clipped(renderer, camera, points, callback) {
-  const { target } = renderer;
-  target.save();
-  renderer.apply(camera.matrix, 1, null, true);
-  target.beginPath();
-  points.forEach(([x, y], index) => (index ? target.lineTo(x, y) : target.moveTo(x, y)));
-  target.clip();
-  callback();
-  target.restore();
-}
+export const clipped = (renderer, camera, points, callback) => renderer.clip(camera.matrix, points, callback);
 
 export const cardShape = () => [[0, 0], [EDGE, 0], [EDGE + SLANT * HEIGHT, HEIGHT], [0, HEIGHT]];
 

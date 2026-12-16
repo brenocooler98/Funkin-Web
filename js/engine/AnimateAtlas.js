@@ -311,6 +311,10 @@ export class AnimateAtlas {
     this.symbols.set(name, this.timeline);
   }
 
+  get images() {
+    return new Set([...this.sprites.values()].map((sprite) => sprite.image));
+  }
+
   symbol(name) {
     const existing = this.symbols.get(name);
     if (existing !== undefined) return existing;

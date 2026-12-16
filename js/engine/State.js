@@ -1,5 +1,5 @@
 import { Camera } from './Camera.js';
-import { Group } from './Sprite.js';
+import { Group, imagesOf } from './Sprite.js';
 import { TweenManager } from './Tween.js';
 
 export class State {
@@ -13,6 +13,10 @@ export class State {
   async load() {}
 
   create() {}
+
+  get images() {
+    return imagesOf(this.group.members);
+  }
 
   add(member) {
     return this.group.add(member);

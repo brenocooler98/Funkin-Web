@@ -289,3 +289,16 @@ export class Group {
     for (const member of this.members) member.draw(renderer, member.camera ?? camera);
   }
 }
+
+export function imagesOf(members) {
+  const images = new Set();
+  for (const { sheet, atlas, animation } of members) {
+    const entries = [...(animation?.map.values() ?? [])].filter(({ name }) => !/death/i.test(name));
+    const sources = entries.length ? entries : [{ sheet, atlas }];
+    for (const source of sources) {
+      if (source.sheet?.image) images.add(source.sheet.image);
+      if (source.atlas) for (const image of source.atlas.images) images.add(image);
+    }
+  }
+  return images;
+}

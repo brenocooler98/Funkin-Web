@@ -78,7 +78,7 @@ function load(key, persist, loader) {
 }
 
 function fetchImage(path) {
-  return fetchFile(path).then((response) => response.blob()).then((blob) => createImageBitmap(blob));
+  return fetchFile(path).then((response) => response.blob()).then((blob) => createImageBitmap(blob, { premultiplyAlpha: 'premultiply' }));
 }
 
 export const Assets = {

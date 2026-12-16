@@ -9,6 +9,7 @@ const MOVE_TIME = 2;
 const MOVE_PAUSE = 0.3;
 const FLICKERS = 19;
 const OUTLINE = 2.5;
+const BLUR = 10;
 
 export class CapsuleText {
   constructor(text, glow = '#00ccff') {
@@ -96,29 +97,38 @@ export class CapsuleText {
     const visible = Math.min(this.width, this.limit);
     let matrix = translate(camera.matrix, x + visible / 2, y + SIZE / 2);
     matrix = translate(scale(matrix, stretchX, stretchY), -visible / 2 - this.scroll, -SIZE / 2);
-    const { target } = renderer;
-    target.save();
-    renderer.apply(matrix, alpha, bright ? 'add' : null, true);
-    if (this.tooLong) {
-      target.beginPath();
-      target.rect(this.scroll - OUTLINE, -12, this.limit + OUTLINE, SIZE + 24);
-      target.clip();
+    const outline = lit ? flash : this.glow;
+    const shadow = this.selected ? (bright ? '#ffffff' : this.glow) : null;
+    const fill = lit ? flash : '#ffffff';
+    const draw = () =>
+      renderer.raster(`capsule|${outline}|${fill}|${shadow}|${this.text}`, () => this.bounds, matrix, alpha, bright ? 'add' : null, (target, pixels) => {
+        target.font = this.label.css;
+        target.textAlign = 'left';
+        target.textBaseline = 'top';
+        target.lineJoin = 'round';
+        target.lineWidth = OUTLINE * 2;
+        target.strokeStyle = outline;
+        target.fillStyle = fill;
+        if (shadow) {
+          target.shadowColor = shadow;
+          target.shadowBlur = BLUR * pixels;
+        }
+        target.strokeText(this.text, 0, 0);
+        target.shadowBlur = 0;
+        target.shadowColor = 'transparent';
+        target.fillText(this.text, 0, 0);
+      });
+    if (!this.tooLong) {
+      draw();
+      return;
     }
-    target.font = this.label.css;
-    target.textAlign = 'left';
-    target.textBaseline = 'top';
-    target.lineJoin = 'round';
-    target.lineWidth = OUTLINE * 2;
-    target.strokeStyle = lit ? flash : this.glow;
-    target.fillStyle = lit ? flash : '#ffffff';
-    if (this.selected) {
-      target.shadowColor = bright ? '#ffffff' : this.glow;
-      target.shadowBlur = 10 * renderer.pixelScale;
-    }
-    target.strokeText(this.text, 0, 0);
-    target.shadowBlur = 0;
-    target.shadowColor = 'transparent';
-    target.fillText(this.text, 0, 0);
-    target.restore();
+    const left = this.scroll - OUTLINE;
+    const right = this.scroll + this.limit;
+    renderer.clip(matrix, [[left, -12], [right, -12], [right, SIZE + 12], [left, SIZE + 12]], draw);
+  }
+
+  get bounds() {
+    const pad = OUTLINE + BLUR * 2;
+    return { x: -pad, y: -pad, width: this.width + pad * 2, height: SIZE + pad * 2 };
   }
 }

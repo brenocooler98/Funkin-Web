@@ -12,7 +12,7 @@ import { Input } from '../engine/Input.js';
 import { clamp, formatScore, lerp, randomFloat, randomInt } from '../engine/MathUtil.js';
 import { multiply } from '../engine/Matrix.js';
 import { context, Music, Sound, SoundEffects } from '../engine/Sound.js';
-import { Group, Sprite } from '../engine/Sprite.js';
+import { Group, Sprite, imagesOf } from '../engine/Sprite.js';
 import { State } from '../engine/State.js';
 import { Stickers } from '../engine/Stickers.js';
 import { Text } from '../engine/Text.js';
@@ -172,6 +172,10 @@ export class PlayState extends State {
 
   loadSounds(keys, level) {
     return SoundEffects.preload(keys, level);
+  }
+
+  get images() {
+    return imagesOf(this.stage.members);
   }
 
   get cast() {

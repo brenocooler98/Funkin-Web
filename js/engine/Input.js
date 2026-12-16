@@ -18,7 +18,12 @@ export const DEFAULT_BINDS = {
   volumeUp: ['Equal', 'NumpadAdd'],
   volumeDown: ['Minus', 'NumpadSubtract'],
   mute: ['Digit0', 'Numpad0'],
-  debugDisplay: ['F3', null]
+  debugDisplay: ['F3', null],
+  freeplayLeft: ['KeyQ', null],
+  freeplayRight: ['KeyE', null],
+  freeplayFavorite: ['KeyF', null],
+  freeplayTop: ['Home', null],
+  freeplayBottom: ['End', null]
 };
 
 const FIXED_BINDS = {
@@ -41,6 +46,7 @@ class InputManager {
     this.pointers = new Map();
     this.taps = [];
     this.swipe = null;
+    this.swipeStart = null;
     this.drag = 0;
     this.wheel = 0;
     this.lastKey = null;
@@ -121,7 +127,7 @@ class InputManager {
     const point = this.locate(event);
     this.touch = event.pointerType !== 'mouse';
     this.presses.push({ time: event.timeStamp, point });
-    const pointer = { start: point, last: point, current: point, moved: false, zone: -1, key: `pointer${event.pointerId}` };
+    const pointer = { start: point, last: point, current: point, time: event.timeStamp, moved: false, consumed: false, zone: -1, key: `pointer${event.pointerId}` };
     if (this.zones && this.touch && !this.zoneFilter?.(point)) {
       pointer.zone = this.zoneOf(event);
       this.queue.push({ direction: pointer.zone, key: pointer.key, down: true, time: event.timeStamp });
@@ -147,6 +153,8 @@ class InputManager {
     const dy = point.y - pointer.start.y;
     if (!pointer.moved && Math.hypot(dx, dy) > SWIPE_DISTANCE) {
       pointer.moved = true;
+      if (pointer.consumed) return;
+      this.swipeStart = pointer.start;
       this.swipe = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
     } else if (pointer.moved) {
       const distance = point.y - pointer.last.y;
@@ -165,7 +173,7 @@ class InputManager {
     this.pointers.delete(event.pointerId);
     if (pointer.zone >= 0) {
       this.queue.push({ direction: pointer.zone, key: pointer.key, down: false, time: event.timeStamp });
-    } else if (!pointer.moved && !cancelled) {
+    } else if (!pointer.moved && !pointer.consumed && !cancelled) {
       this.taps.push(this.locate(event));
     }
   }
@@ -189,6 +197,16 @@ class InputManager {
   isTouching(sprite) {
     for (const pointer of this.pointers.values()) {
       if (sprite.overlaps(pointer.current)) return true;
+    }
+    return false;
+  }
+
+  longPress(duration, accepts) {
+    const now = performance.now();
+    for (const pointer of this.pointers.values()) {
+      if (pointer.moved || pointer.consumed || now - pointer.time < duration || !accepts(pointer.start)) continue;
+      pointer.consumed = true;
+      return true;
     }
     return false;
   }

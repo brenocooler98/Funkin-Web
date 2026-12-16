@@ -18,6 +18,7 @@ const SPACER = 70;
 const SECTIONS = [
   ['NOTES', [['left', 'LEFT'], ['down', 'DOWN'], ['up', 'UP'], ['right', 'RIGHT']]],
   ['UI', [['uiLeft', 'LEFT'], ['uiDown', 'DOWN'], ['uiUp', 'UP'], ['uiRight', 'RIGHT'], ['accept', 'ACCEPT'], ['back', 'BACK'], ['pause', 'PAUSE'], ['reset', 'RESET']]],
+  ['FREEPLAY', [['freeplayFavorite', 'FAVORITE'], ['freeplayLeft', 'LEFT'], ['freeplayRight', 'RIGHT'], ['freeplayTop', 'JUMP TO TOP'], ['freeplayBottom', 'JUMP TO BOTTOM']]],
   ['WINDOW', [['fullscreen', 'FULLSCREEN']]],
   ['VOLUME', [['volumeUp', 'UP'], ['volumeDown', 'DOWN'], ['mute', 'MUTE']]],
   ['DEBUG', [['debugDisplay', 'DISPLAY']]]
@@ -25,7 +26,7 @@ const SECTIONS = [
 
 const UI_GROUP = ['uiLeft', 'uiDown', 'uiUp', 'uiRight', 'accept', 'back'];
 
-const GROUPS = [['left', 'down', 'up', 'right'], UI_GROUP, ['volumeUp', 'volumeDown', 'mute']];
+const GROUPS = [['left', 'down', 'up', 'right'], UI_GROUP, ['volumeUp', 'volumeDown', 'mute'], ['freeplayFavorite', 'freeplayLeft', 'freeplayRight', 'freeplayTop', 'freeplayBottom']];
 
 const KEY_NAMES = {
   Equal: 'Plus',

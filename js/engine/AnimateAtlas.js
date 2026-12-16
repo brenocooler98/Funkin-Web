@@ -251,6 +251,13 @@ export class Timeline {
       if (!timeline) continue;
       const tint = combineColor(element.color, color);
       if (tint && tint.a <= 0) continue;
+      const image = this.atlas.replacements.get(element.symbol);
+      if (image) {
+        const bounds = timeline.boundsAt(0);
+        const placed = multiply(next, [bounds.w / image.width, 0, 0, bounds.h / image.height, bounds.x, bounds.y]);
+        renderer.draw(image, 0, 0, image.width, image.height, placed, alpha, element.blend ?? current, smooth, tint);
+        continue;
+      }
       timeline.draw(renderer, timeline.symbolFrame(element, index - frame.index), next, alpha, element.blend ?? current, smooth, tint);
     }
   }
@@ -282,6 +289,7 @@ export class AnimateAtlas {
     this.sprites = new Map();
     this.symbols = new Map();
     this.sources = new Map();
+    this.replacements = new Map();
     for (const { image, data } of sheets) {
       for (const { SPRITE } of data.ATLAS.SPRITES) {
         const { name, x, y, w, h, rotated } = SPRITE;
@@ -309,6 +317,11 @@ export class AnimateAtlas {
     this.symbols.set(name, timeline);
     this.sources.delete(name);
     return timeline;
+  }
+
+  replaceSymbol(name, image) {
+    if (image) this.replacements.set(name, image);
+    else this.replacements.delete(name);
   }
 
   static load(folder, persist = false) {

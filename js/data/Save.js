@@ -41,10 +41,11 @@ export const Save = {
   binds: loadBinds(stored.binds),
   songs: stored.songs ?? {},
   levels: stored.levels ?? {},
+  favorites: stored.favorites ?? [],
 
   flush() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ options: Save.options, binds: Save.binds, songs: Save.songs, levels: Save.levels }));
+      localStorage.setItem(KEY, JSON.stringify({ options: Save.options, binds: Save.binds, songs: Save.songs, levels: Save.levels, favorites: Save.favorites }));
     } catch {
       return false;
     }
@@ -81,11 +82,23 @@ export const Save = {
     return best;
   },
 
+  isFavorite(key) {
+    return Save.favorites.includes(key);
+  },
+
+  toggleFavorite(key) {
+    const favorite = !Save.isFavorite(key);
+    Save.favorites = favorite ? [...Save.favorites, key] : Save.favorites.filter((entry) => entry !== key);
+    Save.flush();
+    return favorite;
+  },
+
   clearData() {
     Object.assign(Save.options, DEFAULT_OPTIONS);
     Save.binds = loadBinds();
     Save.songs = {};
     Save.levels = {};
+    Save.favorites = [];
     Save.flush();
   }
 };

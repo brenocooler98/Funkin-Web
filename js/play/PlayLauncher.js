@@ -27,6 +27,8 @@ export const PlayLauncher = {
   },
 
   leave(params) {
-    return Game.switchState(params.story ? new StoryMenuState(params.story.level, params.difficulty) : new FreeplayState(params.song.id, params.difficulty));
+    const { song, story, difficulty } = params;
+    const next = story ? new StoryMenuState(story.level, difficulty) : new FreeplayState(song.id, difficulty, { skipIntro: true });
+    return Game.switchWithStickers(next, song.stickerPackOf(difficulty));
   }
 };

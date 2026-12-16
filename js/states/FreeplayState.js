@@ -1,277 +1,106 @@
 import { HEIGHT, LEVELS, WIDTH } from '../config.js';
 import { Registry } from '../data/Registry.js';
 import { Save } from '../data/Save.js';
-import { AnimateAtlas } from '../engine/AnimateAtlas.js';
-import { Assets, Paths } from '../engine/Assets.js';
+import { Assets } from '../engine/Assets.js';
 import { Ease } from '../engine/Ease.js';
 import { Frames } from '../engine/Frames.js';
 import { Game } from '../engine/Game.js';
+import { Haptics } from '../engine/Haptics.js';
 import { Input } from '../engine/Input.js';
-import { multiply } from '../engine/Matrix.js';
-import { randomInt, smoothLerp, wrap } from '../engine/MathUtil.js';
+import { randomFloat, randomInt, smoothLerp, wrap } from '../engine/MathUtil.js';
 import { Music, Sound, SoundEffects } from '../engine/Sound.js';
 import { Sprite } from '../engine/Sprite.js';
 import { AtlasText, Text } from '../engine/Text.js';
-import { MenuState, MENU_BPM } from './MenuState.js';
 import { BackButton } from './BackButton.js';
+import { MenuState, MENU_BPM } from './MenuState.js';
+import { AlbumRoll } from './freeplay/AlbumRoll.js';
+import { BackingCard, CARD_SHEETS } from './freeplay/BackingCard.js';
+import { Capsule, CAPSULE_SHEETS, iconPath } from './freeplay/Capsule.js';
+import { DifficultyDots } from './freeplay/DifficultyDots.js';
+import { FreeplayDJ } from './freeplay/FreeplayDJ.js';
+import { LetterSort } from './freeplay/LetterSort.js';
+import { clipped, DIGITS, EDGE, imageShape, ROOT, sheetOf, WHITE_TINT } from './freeplay/shared.js';
 
-const ROOT = 'preload/images/freeplay/';
-const DJ = `${ROOT}freeplay-boyfriend`;
-const CAPSULE_SCALE = 0.8;
+const ORDER = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 const PREVIEW_DELAY = 0.6;
-const EDGE = 393;
-const SLANT = 0.171;
-const DIGITS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
-const RANKS = { shit: 'LOSS rank0', good: 'GOOD rank0', great: 'GREAT rank0', excellent: 'EXCELLENT rank0', perfect: 'PERFECT rank0', perfectGold: 'PERFECT rank GOLD' };
-
-const SHEETS = {
-  capsule: 'freeplayCapsule/capsule/freeplayCapsule.png',
-  big: 'freeplayCapsule/bignumbers.png',
-  small: 'freeplayCapsule/smallnumbers.png',
-  bpm: 'freeplayCapsule/bpmtext.png',
-  difficulty: 'freeplayCapsule/difficultytext.png',
-  ranks: 'rankbadges.png',
-  selector: 'freeplaySelector.png',
-  highscore: 'highscore.png',
-  clear: 'clearBox.png',
-  card: 'pinkBack.png',
-  background: 'freeplayBGweek1-bf.png',
-  glow: 'beatglow.png'
-};
-
+const PREVIEW_VOLUME = 0.7;
+const TICK = 1 / 24;
+const DIFFICULTY_X = 90;
+const LONG_PRESS = 500;
+const CONFIRM_DELAY = 1.1;
+const LEAVE_TIME = 0.5;
 const SCORE_SHEET = 'preload/images/digital_numbers.png';
+const SHEETS = ['freeplaySelector/freeplaySelector', 'highscore', 'clearBox', 'freeplayBGweek1-bf', ...CARD_SHEETS, ...CAPSULE_SHEETS];
 
 const remembered = { song: null, difficulty: 'normal' };
 
-const sheetOf = (name) => Assets.get(`frames:${ROOT}${SHEETS[name]}`);
-
-function iconPath(character) {
-  const parts = character.split('-');
-  while (parts.length) {
-    const path = `${ROOT}icons/${parts.join('-')}pixel.png`;
-    if (Assets.exists(path)) return path;
-    parts.pop();
-  }
-  return null;
-}
-
-class Scroller {
-  constructor(y, text, size, color, speed, bold) {
-    this.y = y;
-    this.speed = speed;
-    this.label = new Text(0, y, text, size, { font: '5by7', color, weight: bold ? 'bold' : '' });
-    this.offset = 0;
-    this.step = this.label.width + 20;
-  }
-
-  update(elapsed) {
-    this.offset = (this.offset - this.speed * elapsed * 60) % this.step;
-  }
-
-  draw(renderer, camera) {
-    for (let x = this.offset - this.step; x < 540; x += this.step) {
-      this.label.x = x;
-      this.label.draw(renderer, camera);
-    }
-  }
-}
-
-class Capsule {
-  constructor(song) {
-    this.song = song;
-    this.x = WIDTH + 400;
-    this.y = 0;
-    this.targetX = 0;
-    this.targetY = 0;
-    this.selected = false;
-    this.visible = true;
-    this.back = new Sprite();
-    this.back.setSheet(sheetOf('capsule'));
-    this.back.animation.addByPrefix('selected', 'mp3 capsule w backing0', { looped: true });
-    this.back.animation.addByPrefix('unselected', 'mp3 capsule w backing NOT SELECTED', { looped: true });
-    this.back.animation.play('unselected');
-    this.back.setScale(CAPSULE_SCALE);
-    this.height = this.back.frameHeight * CAPSULE_SCALE;
-    this.width = this.back.frameWidth;
-    this.title = new Text(0, 0, song ? song.name : 'Random', 32, { font: '5by7' });
-    this.icon = null;
-    if (song) {
-      const path = iconPath(song.metadata.default.playData.characters.opponent);
-      const sheet = path && Assets.get(`frames:${path}`);
-      if (sheet) {
-        this.icon = new Sprite();
-        this.icon.setSheet(sheet);
-        this.icon.animation.addByPrefix('idle', 'idle0', { frameRate: 10, looped: true });
-        this.icon.animation.addByPrefix('confirm', 'confirm0', { frameRate: 10 });
-        this.icon.animation.play('idle');
-        this.icon.setScale(2);
-        this.icon.origin.x = 100;
-        this.icon.smooth = false;
-      }
-    }
-    this.rank = new Sprite();
-    this.rank.setSheet(sheetOf('ranks'));
-    for (const [name, prefix] of Object.entries(RANKS)) this.rank.animation.addByPrefix(name, prefix);
-    this.rank.setScale(0.9);
-    this.rank.visible = false;
-    this.digits = [];
-  }
-
-  addDigits(value, length, sheet, x, y, gap, scale) {
-    String(value).padStart(length, '0').split('').forEach((digit, index) => {
-      const sprite = new Sprite();
-      sprite.setSheet(sheetOf(sheet));
-      sprite.animation.addByPrefix('digit', DIGITS[digit]);
-      sprite.animation.play('digit');
-      sprite.setScale(scale);
-      this.digits.push({ sprite, x: x + index * gap, y });
-    });
-  }
-
-  refresh(difficulty) {
-    if (!this.song) return;
-    this.title.text = this.song.nameOf(difficulty);
-    this.digits = [];
-    this.addDigits(this.song.ratingOf(difficulty), 2, 'big', 466, 32, 30, 0.9);
-    this.addDigits(this.song.bpmOf(difficulty), 3, 'small', 185, 88.5, 11, 0.9);
-    const rank = Save.song(this.song.id, difficulty)?.rank;
-    this.rank.visible = Boolean(rank);
-    if (rank) this.rank.animation.play(rank, true);
-  }
-
-  select(selected) {
-    this.selected = selected;
-    this.back.animation.play(selected ? 'selected' : 'unselected');
-    this.back.offset.x = selected ? 0 : -5;
-  }
-
-  overlaps(point) {
-    return point.x > this.x + 100 && point.x < this.x + this.width * 0.9 && point.y > this.y + 10 && point.y < this.y + this.height;
-  }
-
-  update(elapsed) {
-    this.x = smoothLerp(this.x, this.targetX, elapsed, 0.256);
-    this.y = smoothLerp(this.y, this.targetY, elapsed, 0.192);
-    this.back.update(elapsed);
-    this.icon?.update(elapsed);
-    this.rank.update(elapsed);
-  }
-
-  place(sprite, x, y, alpha, renderer, camera) {
-    sprite.x = this.x + x;
-    sprite.y = this.y + y;
-    sprite.alpha = alpha;
-    sprite.draw(renderer, camera);
-  }
-
-  draw(renderer, camera) {
-    if (!this.visible || this.y < -this.height || this.y > HEIGHT) return;
-    const alpha = this.selected ? 1 : 0.6;
-    this.place(this.back, 0, 0, 1, renderer, camera);
-    if (this.song) {
-      for (const name of ['bpm', 'difficulty']) {
-        const sprite = new Sprite().setSheet(sheetOf(name)).setScale(0.9);
-        this.place(sprite, name === 'bpm' ? 144 : 414, 87, alpha, renderer, camera);
-      }
-      for (const { sprite, x, y } of this.digits) this.place(sprite, x, y, alpha, renderer, camera);
-      if (this.icon) this.place(this.icon, 160, 35, alpha, renderer, camera);
-      if (this.rank.visible) this.place(this.rank, 420, 41, 1, renderer, camera);
-    }
-    this.title.x = this.x + this.width * 0.26;
-    this.title.y = this.y + 45;
-    this.title.alpha = alpha;
-    const limit = this.rank.visible ? 210 : 255;
-    const target = renderer.target;
-    target.save();
-    renderer.apply(camera.matrix, 1, null, true);
-    target.beginPath();
-    target.rect(this.title.x - 6, this.y, limit + 6, this.height);
-    target.clip();
-    this.title.border = '#00ccff';
-    this.title.borderSize = this.selected ? 2 : 0.001;
-    this.title.draw(renderer, camera);
-    target.restore();
-  }
-}
-
 export class FreeplayState extends MenuState {
-  constructor(song = null, difficulty = null) {
+  constructor(song = null, difficulty = null, { skipIntro = false } = {}) {
     super();
+    this.skipIntro = skipIntro;
     if (song) remembered.song = song;
     if (difficulty) remembered.difficulty = difficulty;
   }
 
   async load() {
     const levels = await Promise.all(LEVELS.map(Registry.loadLevel));
-    this.songs = await Promise.all(levels.flatMap((level) => level.songs).map(Registry.loadSong));
-    this.difficulties = [...new Set(this.songs.flatMap((song) => song.difficulties.map((entry) => entry.id)))];
-    const order = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
-    this.difficulties.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    const icons = new Set(this.songs.map((song) => iconPath(song.metadata.default.playData.characters.opponent)).filter(Boolean));
+    const entries = levels.flatMap((level) => level.songs.map((id) => ({ id, level: level.id })));
+    this.entries = await Promise.all(entries.map(async ({ id, level }) => ({ level, song: await Registry.loadSong(id) })));
+    const variants = this.entries.flatMap(({ song }) => song.difficulties.map(({ id }) => ({ song, id })));
+    this.difficulties = ORDER.filter((id) => variants.some((entry) => entry.id === id));
+    const icons = new Set(variants.map(({ song, id }) => iconPath(song.opponentOf(id))).filter(Boolean));
+    const albums = new Set(variants.map(({ song, id }) => song.albumOf(id)).filter(Boolean));
     await Promise.all([
-      ...Object.values(SHEETS).map((path) => Frames.auto(ROOT + path, true)),
+      ...SHEETS.map((name) => Frames.auto(`${ROOT}${name}.png`, true)),
       ...this.difficulties.map((id) => Frames.auto(`${ROOT}freeplay${id}.png`, true)),
       ...[...icons].map((path) => Frames.auto(path, true)),
       Frames.sparrow(SCORE_SHEET, true),
-      AnimateAtlas.load(DJ),
+      Assets.custom('font:YoureGone', () => Assets.font('YoureGone', 'fonts/YoureGone-Regular.otf').then(() => true), true),
+      SoundEffects.preload(['fav', 'unfav'], null, true),
+      AlbumRoll.load([...albums]),
+      BackingCard.load(),
+      FreeplayDJ.load(),
+      LetterSort.load(),
       BackButton.load()
     ]);
   }
 
   create() {
     if (!this.difficulties.includes(remembered.difficulty)) remembered.difficulty = 'normal';
-    this.dj = new Sprite();
-    this.dj.atlas = Assets.get(`atlas:${DJ}`);
-    this.dj.stageMatrix = true;
-    for (const [name, label] of [['intro', 'Intro'], ['idle', 'Idle'], ['confirm', 'Confirm']]) this.dj.animation.addFromAtlas(name, label);
-    this.dj.animation.play('intro');
-    this.dj.updateHitbox();
-    this.dj.animation.onFinish = (name) => {
-      if (name !== 'intro') return;
-      this.introDone = true;
-      this.dj.animation.play('idle', true);
-    };
-    this.card = new Sprite();
-    this.card.setSheet(sheetOf('card'));
-    this.card.x = -this.card.width;
-    this.card.color = 0xffd4e9;
-    this.tweens.tween(this.card, { x: 0 }, 0.6, { ease: Ease.quartOut, onComplete: () => (this.card.color = 0xffd863) });
-    this.background = new Sprite(EDGE - 6, 0);
-    this.background.setSheet(sheetOf('background'));
+    this.card = new BackingCard(this.tweens);
+    this.dj = new FreeplayDJ();
+    this.djShift = { x: 0 };
+    this.background = new Sprite();
+    this.background.setSheet(sheetOf('freeplayBGweek1-bf'));
     this.background.setGraphicSize(0, HEIGHT + 1);
     this.background.updateHitbox();
     this.slide = { x: WIDTH };
-    this.tweens.tween(this.slide, { x: 0 }, 0.7, { ease: Ease.quintOut });
-    this.scrollers = [
-      new Scroller(160, 'HOT BLOODED IN MORE WAYS THAN ONE ', 43, '#fff383', 6.8, true),
-      new Scroller(220, 'BOYFRIEND ', 60, '#ff9963', -3.8, false),
-      new Scroller(285, 'PROTECT YO NUTS ', 43, '#ffffff', 3.5, true),
-      new Scroller(335, 'BOYFRIEND ', 60, '#ff9963', -3.8, false),
-      new Scroller(397, 'HOT BLOODED IN MORE WAYS THAN ONE ', 43, '#fff383', 6.8, true),
-      new Scroller(450, 'BOYFRIEND ', 60, '#fea400', -3.8, false)
-    ];
-    this.glow = new Sprite(-300, 330);
-    this.glow.setSheet(sheetOf('glow'));
-    this.glow.blend = 'add';
-    this.glow.alpha = 0;
-    this.header = new Text(8, 10, 'FREEPLAY', 48);
-    this.ost = new Text(WIDTH - 8, 10, 'OFFICIAL OST', 48, { align: 'right' });
+    this.light = { value: 0 };
+    this.dots = new DifficultyDots(this.difficulties, this.tweens);
+    this.album = new AlbumRoll(this.tweens);
+    this.letters = new LetterSort(400, 75, () => this.applyFilter());
+    this.difficultySprites = new Map(this.difficulties.map((id) => [id, this.buildDifficulty(id)]));
+    this.difficultyShift = { x: -300 - DIFFICULTY_X };
     this.selectors = [20, 325].map((x, index) => {
       const sprite = new Sprite(x, 70);
-      sprite.setSheet(sheetOf('selector'));
+      sprite.setSheet(sheetOf('freeplaySelector/freeplaySelector'));
       sprite.animation.addByPrefix('shine', 'arrow pointer loop', { looped: true });
       sprite.animation.play('shine');
       sprite.updateHitbox();
       sprite.flipX = index === 1;
       return sprite;
     });
-    this.difficultySprite = new Sprite(90, 80);
+    this.selectorShift = { x: 0 };
+    this.bar = { y: -64 };
+    this.header = new Text(8, 10, 'FREEPLAY', 48);
+    this.ost = new Text(WIDTH - 8, 10, 'OFFICIAL OST', 48, { align: 'right' });
+    this.scoreShift = { x: 0 };
     this.highscore = new Sprite(WIDTH - 420, 70);
     this.highscore.setSheet(sheetOf('highscore'));
-    this.highscore.animation.addByPrefix('highscore', 'highscore small instance 1', { looped: true });
-    this.highscore.animation.play('highscore');
+    this.highscore.animation.addByPrefix('highscore', 'highscore small instance 1');
+    this.highscoreTimer = randomFloat(12, 50);
     this.clear = new Sprite(WIDTH - 115, 65);
-    this.clear.setSheet(sheetOf('clear'));
+    this.clear.setSheet(sheetOf('clearBox'));
     this.completion = new AtlasText(WIDTH - 95, 87, '0', 'freeplay-clear');
     this.scoreDigits = Array.from({ length: 7 }, (_, index) => {
       const sprite = new Sprite(WIDTH - 353 + index * 45, 120);
@@ -281,70 +110,189 @@ export class FreeplayState extends MenuState {
       return sprite;
     });
     this.back = new BackButton(WIDTH - 180, HEIGHT - 160);
+    this.score = 0;
+    this.completionValue = 0;
     this.shownScore = 0;
     this.shownCompletion = 0;
     this.chosen = false;
     this.introDone = false;
+    this.infoVisible = false;
     this.preview = null;
     this.previewKey = null;
     this.previewTimer = 0;
     this.buildList();
     this.playMenuMusic();
+    if (this.skipIntro) this.finishIntro(true);
+    else this.playIntro();
   }
 
-  buildList() {
-    const { difficulty } = remembered;
-    const previous = this.capsules?.[this.selected]?.song?.id ?? remembered.song;
-    const songs = this.songs.filter((song) => song.has(difficulty));
-    this.capsules = [new Capsule(null), ...songs.map((song) => new Capsule(song))];
-    for (const capsule of this.capsules) capsule.refresh(difficulty);
-    this.selected = Math.max(previous ? this.capsules.findIndex((capsule) => capsule.song?.id === previous) : 1, previous ? 1 : 0);
-    const sprite = this.difficultySprite;
-    const sheet = Assets.get(`frames:${ROOT}freeplay${difficulty}.png`);
-    const next = new Sprite(90, 80);
-    next.setSheet(sheet);
-    if (sheet.frames.length > 1 && next.animation.addByPrefix('idle', sheet.frames[0].name.replace(/\d+$/, ''), { looped: true })) next.animation.play('idle');
-    next.updateHitbox();
-    next.x = 90 + (235 - next.width) / 2 - 10;
-    if (sprite.sheet) {
-      next.y = 75;
-      next.alpha = 0.5;
-      this.tweens.tween(next, { y: 80, alpha: 1 }, 1 / 12);
+  buildDifficulty(id) {
+    const sheet = sheetOf(`freeplay${id}`);
+    const sprite = new Sprite(DIFFICULTY_X, 80);
+    sprite.setSheet(sheet);
+    if (sheet.frames.length > 1 && sprite.animation.addByPrefix('idle', 'idle0', { looped: true }) && Save.options.flashing) sprite.animation.play('idle');
+    sprite.updateHitbox();
+    sprite.visible = id === remembered.difficulty;
+    return sprite;
+  }
+
+  get current() {
+    return this.capsules[this.selected];
+  }
+
+  playIntro() {
+    this.card.slideIn();
+    this.tweens.tween(this.slide, { x: 0 }, 0.7, { ease: Ease.quintOut });
+    this.tweens.tween(this.bar, { y: 0 }, 0.3, { ease: Ease.quartOut });
+    this.dj.onIntroDone = () => this.finishIntro(false);
+  }
+
+  finishIntro(instant) {
+    if (this.introDone || this.chosen) return;
+    this.introDone = true;
+    this.card.introDone();
+    this.tweens.cancel(this.slide);
+    this.slide.x = 0;
+    this.bar.y = 0;
+    if (instant) {
+      this.dj.animation.play('idle', true);
+      this.light.value = 1;
+      this.difficultyShift.x = 0;
+      this.album.showAll();
+      for (const capsule of this.capsules) capsule.settle();
+    } else {
+      this.tweens.tween(this.light, { value: 1 }, 0.6, { ease: Ease.expoOut });
+      this.tweens.tween(this.difficultyShift, { x: 0 }, 0.6, { ease: Ease.quartOut });
+      this.album.playIntro();
     }
-    this.difficultySprite = next;
-    this.select(0);
-    this.capsules.forEach((capsule, index) => {
-      capsule.y = capsule.targetY;
-      capsule.x = capsule.targetX + 500 + index * 30;
+    this.dots.show();
+    this.letters.visible = true;
+    this.tweens.timer(TICK, () => {
+      this.infoVisible = true;
+      this.header.border = this.ost.border = '#ffffff';
+      this.tweens.timer(TICK * 1.5, () => (this.header.border = this.ost.border = null));
     });
   }
 
+  filtered() {
+    const { filter } = this.letters;
+    const { difficulty } = remembered;
+    const entries = this.entries.filter(({ song }) => song.has(difficulty));
+    if (filter === 'ALL') return entries;
+    if (filter === 'fav') return entries.filter(({ song }) => Save.isFavorite(`${song.id}:${song.variationOf(difficulty)}`));
+    const pattern = new RegExp(`^[${filter === '#' ? '0-9' : filter}]`, 'i');
+    return entries.filter(({ song }) => pattern.test(song.name)).sort((a, b) => a.song.name.localeCompare(b.song.name));
+  }
+
+  closestSong(entries) {
+    if (!remembered.song) return -1;
+    const exact = entries.findIndex(({ song }) => song.id === remembered.song);
+    if (exact >= 0) return exact;
+    const origin = this.entries.findIndex(({ song }) => song.id === remembered.song);
+    let best = -1;
+    let distance = Infinity;
+    entries.forEach((entry, index) => {
+      const gap = Math.abs(this.entries.indexOf(entry) - origin);
+      if (gap >= distance) return;
+      best = index;
+      distance = gap;
+    });
+    return best;
+  }
+
+  buildList() {
+    const entries = this.filtered();
+    this.capsules = [new Capsule(null), ...entries.map((entry) => new Capsule(entry))];
+    for (const capsule of this.capsules) capsule.refresh(remembered.difficulty);
+    this.selected = this.closestSong(entries) + 1;
+    this.select(0);
+    this.capsules.forEach((capsule, index) => {
+      capsule.y = this.intendedY(index + 1) + 10;
+      capsule.jumpIn();
+    });
+  }
+
+  applyFilter() {
+    this.dj.resetIdle();
+    this.buildList();
+  }
+
+  intendedY(distance) {
+    return distance * (this.capsules[0].height + 10) + 120;
+  }
+
   select(change) {
-    if (change) SoundEffects.play('scrollMenu', 0.4);
+    if (change) {
+      SoundEffects.play('scrollMenu', 0.4);
+      Haptics.menu(5);
+    }
     this.selected = wrap(this.selected + change, this.capsules.length);
     this.capsules.forEach((capsule, index) => {
       const distance = index - this.selected + 1;
       capsule.select(index === this.selected);
       capsule.targetX = 270 + 60 * Math.sin(distance);
-      capsule.targetY = distance * (capsule.height + 10) + 120 - (index < this.selected ? 100 : 0);
+      capsule.targetY = this.intendedY(distance);
+      if (distance < 0) capsule.targetY -= 150;
+      else if (distance > 4) capsule.targetY += 10;
     });
-    const { song } = this.capsules[this.selected];
+    const { song } = this.current;
     remembered.song = song?.id ?? null;
-    const record = song && Save.song(song.id, remembered.difficulty);
-    this.score = record?.score ?? 0;
-    this.completionValue = Math.floor((record?.completion ?? 0) * 100);
+    this.showSong(song);
     this.previewTimer = PREVIEW_DELAY;
   }
 
+  showSong(song, previous = remembered.difficulty) {
+    const { difficulty } = remembered;
+    const record = song && Save.song(song.id, difficulty);
+    this.score = record?.score ?? 0;
+    this.completionValue = Math.floor((record?.completion ?? 0) * 100);
+    this.dots.refresh(difficulty, previous, song);
+    if (this.album.setAlbum(song?.albumOf(difficulty) ?? null) && this.introDone) this.album.skipIntro();
+    this.album.stars.rating = song?.ratingOf(difficulty) ?? 0;
+  }
+
   changeDifficulty(change) {
-    const index = wrap(this.difficulties.indexOf(remembered.difficulty) + change, this.difficulties.length);
+    const previous = remembered.difficulty;
+    const index = wrap(this.difficulties.indexOf(previous) + change, this.difficulties.length);
     remembered.difficulty = this.difficulties[index];
     SoundEffects.play('scrollMenu', 0.4);
+    Haptics.menu(10);
+    const exit = change > 0 ? -320 : 500;
+    const enter = change > 0 ? 500 : -320;
+    for (const [id, sprite] of this.difficultySprites) {
+      this.tweens.cancel(sprite);
+      sprite.x = DIFFICULTY_X;
+      sprite.visible = id === previous || id === remembered.difficulty;
+    }
+    const old = this.difficultySprites.get(previous);
+    const next = this.difficultySprites.get(remembered.difficulty);
+    this.tweens.tween(old, { x: exit }, 0.2, { ease: Ease.circInOut, onComplete: () => (old.visible = false) });
+    next.x = enter;
+    this.tweens.tween(next, { x: DIFFICULTY_X }, 0.2, { ease: Ease.circInOut });
+    this.pressSelector(this.selectors[change > 0 ? 1 : 0]);
     this.buildList();
+    this.dots.refresh(remembered.difficulty, previous, this.current.song);
+  }
+
+  selectorTapped(index) {
+    const { x, y, width, height } = this.selectors[index];
+    return Input.taps.some((point) => point.x >= x - 20 && point.x <= x + width + 10 && point.y >= y - 5 && point.y <= y + height + 15);
+  }
+
+  pressSelector(sprite) {
+    sprite.updateHitbox();
+    sprite.offset.y -= 5;
+    sprite.setScale(0.5);
+    sprite.tint = WHITE_TINT;
+    this.tweens.timer(TICK * 2, () => {
+      sprite.setScale(1);
+      sprite.tint = null;
+      sprite.updateHitbox();
+    });
   }
 
   async startPreview() {
-    const { song } = this.capsules[this.selected];
+    const { song } = this.current;
     const key = song ? song.preview(remembered.difficulty) : null;
     if (key === this.previewKey) return;
     const old = this.previewKey;
@@ -371,66 +319,118 @@ export class FreeplayState extends MenuState {
     if (key) Assets.release(key);
   }
 
-  beatHit() {
-    if (!this.introDone || this.chosen) return;
-    if (this.dj.animation.finished || this.conductor.currentBeat % 2 === 0) this.dj.animation.play('idle', this.dj.animation.finished);
-    this.tweens.cancel(this.glow);
-    this.glow.alpha = 0.8;
-    this.tweens.tween(this.glow, { alpha: 0 }, 16 / 24, { ease: Ease.quartOut });
+  beatHit(beat) {
+    if (this.introDone && !this.chosen) this.card.beatHit(beat, this.conductor.bpm);
   }
 
   async confirm() {
-    let capsule = this.capsules[this.selected];
-    if (!capsule.song) {
+    if (!this.current.song) {
+      if (this.capsules.length < 2) {
+        SoundEffects.play('cancelMenu', 0.7);
+        return;
+      }
       this.select(randomInt(1, this.capsules.length - 1));
-      capsule = this.capsules[this.selected];
     }
     this.chosen = true;
+    const { song } = this.current;
     SoundEffects.play('confirmMenu', 0.7);
-    this.dj.animation.play('confirm', true);
-    capsule.icon?.animation.play('confirm', true);
+    this.dj.confirm();
+    for (const capsule of this.capsules) capsule.settle();
+    this.current.confirm();
+    this.card.confirm();
+    this.dots.hide();
+    this.light.value = 0.659;
+    this.tweens.cancel(this.light);
+    this.tweens.tween(this.light, { value: 0.392 }, 0.33, {
+      onComplete: () => {
+        this.light.value = 0.804;
+        this.tweens.tween(this.light, { value: 0.333 }, 2, { ease: Ease.expoOut });
+      }
+    });
+    this.tweens.timer(0.5, () => Haptics.menu(60));
     const { PlayLauncher } = await import('../play/PlayLauncher.js');
-    this.tweens.timer(1.1, () => PlayLauncher.freeplay(capsule.song, remembered.difficulty));
+    this.tweens.timer(CONFIRM_DELAY, () => PlayLauncher.freeplay(song, remembered.difficulty));
   }
 
   async leave() {
     this.chosen = true;
     SoundEffects.play('cancelMenu', 0.7);
+    if (Input.touch) this.back.animation.play('confirm', true);
+    this.tweens.clear();
+    this.infoVisible = true;
+    this.card.disappear();
+    this.dots.hide();
+    const move = (target, values, duration) => this.tweens.tween(target, values, duration, { ease: Ease.expoIn });
+    move(this.slide, { x: WIDTH }, 0.4);
+    move(this.album.shift, { x: 400 }, 0.4);
+    move(this.djShift, { x: -900 }, 0.5);
+    move(this.difficultyShift, { x: -390 }, 0.25);
+    move(this.selectorShift, { x: -460 }, 0.26);
+    move(this.letters.offset, { y: -175 }, 0.3);
+    move(this.scoreShift, { x: 430 }, 0.3);
+    move(this.bar, { y: -64 }, 0.2);
+    for (const capsule of this.capsules) capsule.jumpOut();
     const { MainMenuState } = await import('./MainMenuState.js');
-    Game.switchState(new MainMenuState());
+    this.tweens.timer(LEAVE_TIME, () => Game.switchState(new MainMenuState(), { instant: true }));
+  }
+
+  updateScore(elapsed) {
+    this.shownScore = smoothLerp(this.shownScore, this.score, elapsed, 0.2, 0.01);
+    if (Math.abs(this.shownScore - this.score) < 1) this.shownScore = this.score;
+    this.shownCompletion = smoothLerp(this.shownCompletion, this.completionValue, elapsed, 0.5);
+    this.completion.text = String(Math.round(this.shownCompletion));
+    this.completion.x = WIDTH - 65 - this.completion.width / 2;
+    String(Math.trunc(this.shownScore)).padStart(7, '0').slice(-7).split('').forEach((digit, index) => {
+      const sprite = this.scoreDigits[index];
+      if (sprite.animation.name === digit) return;
+      sprite.animation.play(digit, true);
+      sprite.updateHitbox();
+      if (digit === '1') sprite.offset.x -= 15;
+    });
   }
 
   update(elapsed) {
     if (this.preview) {
       this.conductor.update(this.preview.time);
-      this.preview.volume = Math.min(0.7, this.preview.volume + elapsed * 0.7);
+      const volume = PREVIEW_VOLUME * this.dj.musicVolume;
+      const step = elapsed * PREVIEW_VOLUME;
+      this.preview.volume = this.preview.volume < volume ? Math.min(volume, this.preview.volume + step) : Math.max(volume, this.preview.volume - step);
     }
     super.update(elapsed);
-    for (const member of [this.dj, ...this.scrollers, ...this.selectors, this.highscore, this.difficultySprite, this.completion, ...this.scoreDigits, ...this.capsules]) member.update(elapsed);
-    this.shownScore = smoothLerp(this.shownScore, this.score, elapsed, 0.4, 0.01);
-    if (Math.abs(this.shownScore - this.score) < 1) this.shownScore = this.score;
-    this.shownCompletion = smoothLerp(this.shownCompletion, this.completionValue, elapsed, 0.4);
-    this.completion.text = String(Math.round(this.shownCompletion));
-    this.completion.x = WIDTH - 65 - this.completion.width / 2;
-    String(Math.trunc(this.shownScore)).padStart(7, '0').slice(-7).split('').forEach((digit, index) => {
-      const sprite = this.scoreDigits[index];
-      if (sprite.animation.name !== digit) {
-        sprite.animation.play(digit, true);
-        sprite.updateHitbox();
-      }
-    });
+    for (const member of [this.card, this.dj, this.letters, this.album, this.highscore, this.completion, this.back, ...this.selectors, ...this.difficultySprites.values(), ...this.scoreDigits, ...this.capsules]) member.update(elapsed);
+    this.highscoreTimer -= elapsed;
+    if (this.highscoreTimer <= 0) {
+      this.highscore.animation.play('highscore', true);
+      this.highscoreTimer = randomFloat(20, 60);
+    }
+    this.updateScore(elapsed);
     if (this.chosen) return;
     if (this.previewTimer > 0) {
       this.previewTimer -= elapsed;
       if (this.previewTimer <= 0) this.startPreview();
     }
+    this.handleInput();
+  }
+
+  handleInput() {
     if (this.back.pressed) {
       this.leave();
       return;
     }
+    if (!this.introDone) return;
+    if (Input.presses.length || Input.wheel) this.dj.resetIdle();
+    if (this.letters.handle()) return;
+    const held = Input.longPress(LONG_PRESS, (point) => this.current.overlaps(point));
+    if ((held || Input.justPressed('freeplayFavorite')) && this.current.song) {
+      Haptics.menu(20);
+      this.current.toggleFavorite(this.tweens);
+      return;
+    }
+    if (Input.justPressed('freeplayTop')) this.select(-this.selected);
+    if (Input.justPressed('freeplayBottom')) this.select(this.capsules.length - 1 - this.selected);
     const vertical = Input.vertical();
     if (vertical) this.select(vertical);
-    const horizontal = Input.horizontal() || (Input.tapped(this.selectors[1]) ? 1 : 0) - (Input.tapped(this.selectors[0]) ? 1 : 0);
+    const horizontal = Input.horizontal() || Number(this.selectorTapped(1)) - Number(this.selectorTapped(0));
     if (horizontal) {
       this.changeDifficulty(horizontal);
       return;
@@ -441,50 +441,54 @@ export class FreeplayState extends MenuState {
     else if (tapped >= 0) this.select(tapped - this.selected);
   }
 
+  drawShifted(members, shift, renderer) {
+    for (const member of members) {
+      const { x } = member;
+      member.x = x + shift;
+      member.draw(renderer, this.camera);
+      member.x = x;
+    }
+  }
+
+  drawBackground(renderer) {
+    const { camera } = this;
+    clipped(renderer, camera, imageShape(this.slide.x), () => {
+      if (this.light.value > 0) {
+        this.background.x = EDGE - 6 + this.slide.x;
+        this.background.draw(renderer, camera);
+      }
+      if (this.light.value < 1) renderer.rect(camera.matrix, WIDTH * 2, HEIGHT, 0x000000, 1 - this.light.value);
+    });
+  }
+
   draw(renderer) {
     const { camera } = this;
     renderer.fill(0x000000, 1);
     this.card.draw(renderer, camera);
-    if (this.introDone && !this.chosen) {
-      const target = renderer.target;
-      target.save();
-      renderer.apply(camera.matrix, 1, null, true);
-      target.beginPath();
-      target.moveTo(0, 0);
-      target.lineTo(EDGE, 0);
-      target.lineTo(EDGE + SLANT * HEIGHT, HEIGHT);
-      target.lineTo(0, HEIGHT);
-      target.clip();
-      renderer.rect(multiply(camera.matrix, [1, 0, 0, 1, 84, 440]), 524, 75, 0xfeda00);
-      renderer.rect(multiply(camera.matrix, [1, 0, 0, 1, 0, 440]), 100, 75, 0xffd400);
-      for (const scroller of this.scrollers) scroller.draw(renderer, camera);
-      this.glow.draw(renderer, camera);
-      target.restore();
-    }
-    this.dj.draw(renderer, camera);
-    const target = renderer.target;
-    target.save();
-    renderer.apply(camera.matrix, 1, null, true);
-    target.beginPath();
-    target.moveTo(EDGE + this.slide.x, 0);
-    target.lineTo(WIDTH, 0);
-    target.lineTo(WIDTH, HEIGHT);
-    target.lineTo(EDGE + SLANT * HEIGHT + this.slide.x, HEIGHT);
-    target.clip();
-    this.background.draw(renderer, camera);
-    target.restore();
+    this.drawShifted([this.dj], this.djShift.x, renderer);
+    this.drawShifted(this.difficultySprites.values(), this.difficultyShift.x, renderer);
+    this.dots.draw(renderer, camera);
+    this.drawBackground(renderer);
     for (const capsule of this.capsules) capsule.draw(renderer, camera);
-    renderer.rect(camera.matrix, WIDTH, 64, 0x000000);
-    this.header.draw(renderer, camera);
-    this.ost.draw(renderer, camera);
-    this.difficultySprite.draw(renderer, camera);
-    for (const member of [...this.selectors, this.highscore, this.clear, this.completion, ...this.scoreDigits, this.back]) member.draw(renderer, camera);
+    this.album.draw(renderer, camera);
+    if (this.infoVisible) this.drawShifted([this.highscore, ...this.scoreDigits, this.clear, this.completion], this.scoreShift.x, renderer);
+    this.letters.draw(renderer, camera);
+    if (this.introDone) this.drawShifted(this.selectors, this.selectorShift.x, renderer);
+    renderer.rect(camera.matrix, WIDTH, Math.max(0, 64 + this.bar.y), 0x000000);
+    if (this.infoVisible) {
+      for (const text of [this.header, this.ost]) {
+        text.y = 10 + this.bar.y;
+        text.draw(renderer, camera);
+      }
+    }
+    this.back.draw(renderer, camera);
     camera.drawCover(renderer);
   }
 
   destroy() {
     super.destroy();
     this.closed = true;
+    this.dj.destroy();
     this.stopPreview(this.previewKey);
     this.previewKey = null;
   }

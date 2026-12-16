@@ -14,6 +14,7 @@ import { multiply } from '../engine/Matrix.js';
 import { context, Music, Sound, SoundEffects } from '../engine/Sound.js';
 import { Group, Sprite } from '../engine/Sprite.js';
 import { State } from '../engine/State.js';
+import { Stickers } from '../engine/Stickers.js';
 import { Text } from '../engine/Text.js';
 import { drawTouchZones } from '../engine/TouchZones.js';
 import { Character } from './Character.js';
@@ -73,7 +74,8 @@ export class PlayState extends State {
       Assets.image(Paths.image('healthBar')),
       Frames.sparrow(Paths.image('pauseButton')),
       SoundEffects.preload(['missnote1', 'missnote2', 'missnote3']),
-      GameOver.preload(data.noteStyle === 'pixel')
+      GameOver.preload(data.noteStyle === 'pixel'),
+      Stickers.load(data.stickerPack).catch(() => {})
     ].filter(Boolean);
     let done = 0;
     for (const job of jobs) {

@@ -5,6 +5,7 @@ import { Display } from './Display.js';
 import { Input } from './Input.js';
 import { Renderer } from './Renderer.js';
 import { Volume } from './Sound.js';
+import { Stickers } from './Stickers.js';
 
 const FADE_TIME = 0.35;
 
@@ -54,10 +55,11 @@ class GameManager {
     });
   }
 
-  async switchState(next, { loader = null, instant = false } = {}) {
+  async switchState(next, { loader = null, instant = false, covered = false } = {}) {
     if (this.switching) return;
     this.switching = true;
-    if (!instant && this.state) await this.fadeTo(1);
+    if (covered) this.fade = this.fadeTarget = 0;
+    else if (!instant && this.state) await this.fadeTo(1);
     else this.fade = 1;
     const previous = this.state;
     this.state = null;
@@ -73,6 +75,7 @@ class GameManager {
     } catch (error) {
       this.loader = null;
       this.switching = false;
+      Stickers.clear();
       this.error = error;
       this.onError?.(error);
       return;
@@ -86,6 +89,13 @@ class GameManager {
     this.state = next;
     this.switching = false;
     this.fadeTo(0);
+  }
+
+  async switchWithStickers(next, pack) {
+    if (this.switching || Stickers.busy) return;
+    const covered = await Stickers.cover(pack);
+    await this.switchState(next, { covered });
+    if (covered) Stickers.reveal();
   }
 
   updateFade(elapsed) {
@@ -127,6 +137,8 @@ class GameManager {
     this.updateVolume(elapsed);
     this.updateShortcuts();
     this.loader?.update(elapsed);
+    Stickers.update(elapsed);
+    if (Stickers.busy) Input.flush();
     const state = this.state;
     if (state) {
       state.update(elapsed);
@@ -144,6 +156,7 @@ class GameManager {
       if (this.state.substate?.ready) this.state.substate.draw(renderer);
     }
     if (this.fade > 0) renderer.fill(0x000000, Ease.sineInOut(this.fade));
+    Stickers.draw(this.renderer);
     if (this.tray > 0) this.drawTray();
     if (Save.options.debugDisplay !== 'Off') this.drawDebug();
   }

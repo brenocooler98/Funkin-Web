@@ -9,10 +9,12 @@ It reads the same data files as the original game (characters, stages, note styl
 - Title screen, Story Mode, Freeplay, Options, Credits and Results
 - Tutorial and Weeks 1 to 7, with the Easy, Normal, Hard, Erect and Nightmare charts
 - Keyboard and touch controls, always in landscape, even when the phone is held upright
+- The original Freeplay: albums, difficulty stars, song filters, favorites, ranks and the idle DJ scenes
+- The sticker transition when leaving a song
 - The original Options menu: Preferences, Controls and Lag Adjustment with calibration and test modes
 - Scores and ranks saved in the browser
 
-Not included yet: Weekend 1, the Pico mixes, cutscenes, dialogue and the chart editor.
+Not included yet: Weekend 1, the Pico mixes, character select, the rank animation in Freeplay, cutscenes, dialogue and the chart editor.
 
 ## Run it
 
@@ -37,6 +39,8 @@ To publish it, open the repository settings, go to Pages and deploy the `main` b
 | Volume | Minus, equal and 0 | |
 | Fullscreen | F11 | |
 | Debug display | F3 | |
+
+In Freeplay, `Q` and `E` change the song filter and `F` marks a favorite. On touch, tap the letters and hold the selected song.
 
 Every key can be changed in Options, Controls.
 

@@ -40,6 +40,18 @@ export class Song {
     return this.metadata[this.variationOf(difficulty)].playData.ratings?.[difficulty] ?? 0;
   }
 
+  opponentOf(difficulty) {
+    return this.metadata[this.variationOf(difficulty)].playData.characters.opponent;
+  }
+
+  albumOf(difficulty) {
+    return this.metadata[this.variationOf(difficulty)].playData.album ?? null;
+  }
+
+  stickerPackOf(difficulty) {
+    return this.metadata[this.variationOf(difficulty)].playData.stickerPack ?? null;
+  }
+
   instrumental(variation) {
     const id = this.metadata[variation].playData.characters.instrumental;
     return Paths.song(this.id, id ? `Inst-${id}` : 'Inst');

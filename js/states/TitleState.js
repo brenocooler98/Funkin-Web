@@ -58,6 +58,7 @@ export class TitleState extends MenuState {
     this.newgrounds.updateHitbox();
     this.newgrounds.screenCenter('X');
     this.newgrounds.visible = false;
+    this.hue = 0;
     this.texts = [];
     this.inIntro = !introSeen;
     this.confirmed = false;
@@ -115,6 +116,13 @@ export class TitleState extends MenuState {
     this.camera.flash(0xffffff, Save.options.flashing ? 4 : 1);
   }
 
+  get hueDirection() {
+    const direction = Number(Input.isHeld('uiRight')) - Number(Input.isHeld('uiLeft'));
+    if (direction) return direction;
+    for (const { moved, current, start } of Input.pointers.values()) if (moved) return Math.sign(current.x - start.x);
+    return 0;
+  }
+
   beatHit(beat) {
     if (this.inIntro) this.introBeat(beat);
     this.logo.animation.play('bump', true);
@@ -124,6 +132,7 @@ export class TitleState extends MenuState {
   update(elapsed) {
     super.update(elapsed);
     for (const text of this.texts) text.update(elapsed);
+    this.hue += this.hueDirection * elapsed * 0.1;
     if (!Input.justPressed('accept') && !Input.taps.length) return;
     if (this.inIntro) {
       this.skipIntro();
@@ -142,7 +151,8 @@ export class TitleState extends MenuState {
 
   draw(renderer) {
     if (!this.inIntro) {
-      super.draw(renderer);
+      if (this.hue && renderer.filter) renderer.filter('hue', { u_amount: this.hue }, () => super.draw(renderer));
+      else super.draw(renderer);
       return;
     }
     renderer.fill(0x000000, 1);

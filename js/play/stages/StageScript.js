@@ -7,6 +7,7 @@ export class StageScript {
   constructor(stage, play) {
     this.stage = stage;
     this.play = play;
+    this.weather = null;
   }
 
   get bf() {
@@ -66,6 +67,8 @@ export class StageScript {
   update() {}
 
   reset() {}
+
+  died() {}
 
   destroy() {}
 }

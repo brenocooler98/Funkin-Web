@@ -106,6 +106,12 @@ export class Stage extends Group {
     this.sort();
   }
 
+  draw(renderer, camera) {
+    const paint = () => super.draw(renderer, camera);
+    if (this.script.weather) this.script.weather.wrap(renderer, camera, paint);
+    else paint();
+  }
+
   stepHit(step) {
     for (const bopper of this.boppers) bopper.stepHit(step);
     for (const character of Object.values(this.characters)) character.stepHit(step);

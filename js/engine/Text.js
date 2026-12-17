@@ -100,6 +100,7 @@ export class AtlasText {
 
 const GUTTER = 2;
 const METRICS = { VCR: { ascent: 1800 / 2048, height: 2000 / 2048 }, 'Pixel Arial 11 Bold': { ascent: 1.125, height: 1.375 } };
+const CROSS = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 const RING = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 const measure = document.createElement('canvas').getContext('2d');
@@ -114,6 +115,7 @@ export class Text {
     this.color = options.color ?? '#ffffff';
     this.border = options.border ?? null;
     this.borderSize = options.borderSize ?? 1;
+    this.ring = options.stroke ? CROSS : RING;
     this.shadow = options.shadow ?? null;
     this.metrics = METRICS[this.font] ?? null;
     this.align = options.align ?? 'left';
@@ -172,7 +174,7 @@ export class Text {
   }
 
   get rasterKey() {
-    return `${this.css}|${this.color}|${this.border}|${this.borderSize}|${this.shadow}|${this.align}|${this.spacing}|${this.lineHeight}|${this.text}`;
+    return `${this.css}|${this.color}|${this.border}|${this.borderSize}|${this.ring.length}|${this.shadow}|${this.align}|${this.spacing}|${this.lineHeight}|${this.text}`;
   }
 
   get bounds() {
@@ -196,7 +198,7 @@ export class Text {
     if (this.shadow) write(this.shadow, GUTTER, GUTTER);
     if (this.border) {
       for (let distance = 1; distance <= this.borderSize; distance++) {
-        for (const [x, y] of RING) write(this.border, x * distance, y * distance);
+        for (const [x, y] of this.ring) write(this.border, x * distance, y * distance);
       }
     }
     write(this.color, 0, 0);

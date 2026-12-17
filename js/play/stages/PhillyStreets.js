@@ -25,6 +25,8 @@ export class PhillyStreets extends StageScript {
     super(stage, play);
     this.skybox = 'phillyStreets/phillySkybox';
     this.rainColor = '#8fa6dc';
+    this.rainTint = 0x6680cc;
+    this.rainDensity = 1;
     this.rainFactor = 1;
   }
 
@@ -40,7 +42,8 @@ export class PhillyStreets extends StageScript {
     sky.zIndex = 10;
     sky.velocity.x = -14.3;
     this.stage.add(sky);
-    this.rain = this.stage.add(new Rain(this.rainColor));
+    this.rain = this.stage.add(new Rain(this.rainColor, { tint: this.rainTint, density: this.rainDensity }));
+    this.weather = this.rain;
     this.shade = this.stage.add(new Shade(299));
     for (const [name, prop] of this.stage.props) {
       if (!name.endsWith('_lightmap')) continue;
@@ -145,7 +148,9 @@ export class PhillyStreetsErect extends PhillyStreets {
     super(stage, play);
     this.skybox = 'phillyStreets/erect/phillySkybox';
     this.rainColor = '#a8adb5';
-    this.rainFactor = 0.25;
+    this.rainTint = 0xa8adb5;
+    this.rainDensity = 2.5;
+    this.rainFactor = 0.1;
     this.time = 0;
   }
 

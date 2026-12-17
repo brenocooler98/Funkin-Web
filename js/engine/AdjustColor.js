@@ -12,11 +12,11 @@ export function adjustRgb(color, values) {
   return Native.api.adjust_rgb(color, ...listOf(values));
 }
 
-export function adjustColor(sprite, values) {
-  const key = JSON.stringify(values);
+export function adjustColor(sprite, values, live = null) {
+  const key = live ? live.id : JSON.stringify(values);
   const cache = new Map();
   const convert = (image) => {
-    if (!cache.has(image)) cache.set(image, convertImage(image, values));
+    if (!cache.has(image)) cache.set(image, live ? live.wrap(image) : convertImage(image, values));
     return cache.get(image);
   };
   for (const part of sprite.colorParts ?? []) {

@@ -1,6 +1,7 @@
 import { Registry, Song } from '../data/Registry.js';
 import { songVideos } from '../play/cutscenes/index.js';
 import { deathStyle, EXPLOSION } from '../play/Deaths.js';
+import { twinOf } from '../play/stages/SpookyMansion.js';
 import { Assets, Paths } from './Assets.js';
 
 const WORKERS = 5;
@@ -115,10 +116,16 @@ async function deathFiles(song, variation) {
   ]);
 }
 
-async function stageExtras(song, stage) {
+async function stageExtras(song, playData) {
+  const { stage } = playData;
   if (stage === 'sserafim') {
     const girls = await Promise.all(['sserafim-yunjin', 'sserafim-chaewon', 'sserafim-eunchae'].map(characterFiles));
     return [...girls.flat(), ...listAll(['sserafim/images/', 'sserafim/sounds/'])];
+  }
+  if (stage === 'spookyMansionErect') {
+    const { player, girlfriend, opponent } = playData.characters;
+    const twins = await Promise.all([player, girlfriend, opponent].map(twinOf).filter(Boolean).map(characterFiles));
+    return twins.flat();
   }
   if (stage.startsWith('philly') && song.metadata.default.playData.stage.match(/^philly(Streets|Blazin)/)) return listAll(['weekend1/images/', 'weekend1/sounds/']);
   return [];
@@ -142,7 +149,7 @@ async function songFiles(song, variation) {
     ...style,
     ...characters.flat(),
     ...(await deathFiles(song, variation)),
-    ...(await stageExtras(song, playData.stage))
+    ...(await stageExtras(song, playData))
   ];
   return { level: stage.level, files: files.filter((path) => path && usable(path)) };
 }

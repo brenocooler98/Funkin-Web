@@ -555,6 +555,7 @@ export class PlayState extends State {
     this.haltAudio();
     Input.zones = false;
     Input.releaseAll();
+    this.stage.script.died();
     this.openSubstate(new GameOver(this));
   }
 

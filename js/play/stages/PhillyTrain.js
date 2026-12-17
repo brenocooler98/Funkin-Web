@@ -24,11 +24,14 @@ export class PhillyTrain extends StageScript {
 
   build() {
     this.lights = this.prop('lights');
-    this.lights.color = this.colors[randomInt(0, this.colors.length - 1)];
+    this.lightColor = this.colors[0];
+    this.dimming = 1;
+    this.paintLights();
   }
 
   update(elapsed) {
-    this.lights.alpha = Math.max(0, this.lights.alpha - (this.play.conductor.beatLength / 1000) * elapsed * 1.5);
+    this.dimming = Math.min(1, this.dimming + (this.play.conductor.beatLength / 1000) * elapsed * 1.5);
+    this.paintLights();
     if (!this.moving) return;
     this.timing += elapsed;
     if (this.timing < 1 / 24) return;
@@ -44,9 +47,17 @@ export class PhillyTrain extends StageScript {
       this.train = this.sound('train_passes');
     }
     if (beat % 4 === 0) {
-      this.lights.alpha = 1;
-      this.lights.color = this.colors[randomInt(0, this.colors.length - 1)];
+      this.dimming = 0;
+      this.lightColor = this.colors[randomInt(0, this.colors.length - 1)];
     }
+  }
+
+  paintLights() {
+    const { dimming, lightColor } = this;
+    const left = 1 - dimming;
+    const channel = (shift) => (left > 0 ? Math.round(Math.max(0, (((lightColor >> shift) & 255) / 255 - dimming) / left) * 255) << shift : 0);
+    this.lights.alpha = left;
+    this.lights.color = channel(16) | channel(8) | channel(0);
   }
 
   moveTrain() {

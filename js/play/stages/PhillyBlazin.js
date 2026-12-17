@@ -34,6 +34,7 @@ export class PhillyBlazin extends StageScript {
     this.stage.add(sky);
     this.rain = this.stage.add(new Rain('#8fa6dc'));
     this.rain.intensity = 0.5;
+    this.weather = this.rain;
     this.timer = 3;
   }
 
@@ -45,7 +46,7 @@ export class PhillyBlazin extends StageScript {
   cameraStart(point) {
     Object.assign(point, { x: this.gf.focus.x + 50, y: this.gf.focus.y - 90 });
     this.play.camera.fade(0x000000, 1.5, true);
-    this.play.popups.shift = [0, -50];
+    this.play.popups.shift = [480, -50];
   }
 
   noteEvent({ type }) {

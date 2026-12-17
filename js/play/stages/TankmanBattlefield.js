@@ -1,7 +1,7 @@
-import { adjustColor } from '../../engine/AdjustColor.js';
 import { chance, randomFloat, randomInt } from '../../engine/MathUtil.js';
 import { Assets, Paths } from '../../engine/Assets.js';
 import { Frames } from '../../engine/Frames.js';
+import { loadMask, rimLight } from '../../engine/RimLight.js';
 import { Backdrop } from './Backdrop.js';
 import { StageScript } from './StageScript.js';
 import { Tankmen } from './Tankmen.js';
@@ -79,18 +79,30 @@ export class TankmanBattlefield extends TankmanBase {
 }
 
 const ERECT_COLOR = { brightness: -46, hue: -38, contrast: -25, saturation: -20 };
+const SUN = { colors: ERECT_COLOR, color: 0xdfef3c };
 
 export class TankmanBattlefieldErect extends TankmanBase {
+  async load() {
+    const masked = this.play.metadata.playData.characters.girlfriend === 'gf-tankmen';
+    const [mask] = await Promise.all([masked ? loadMask(Paths.image('erect/masks/gfTankmen_mask', this.stage.level)) : null, super.load()]);
+    this.mask = mask;
+  }
+
   get runnerSettings() {
-    return { scale: 1.1, colors: ERECT_COLOR, y: () => 350 };
+    return { scale: 1.1, rim: { ...SUN, angle: 135, threshold: 0.4 }, y: () => 350 };
   }
 
   characterAdded(character, type) {
     super.characterAdded(character, type);
-    adjustColor(character, ERECT_COLOR);
+    if (type === 'dad') rimLight(character, { ...SUN, angle: 25, threshold: 0.3 });
+    else rimLight(character, { ...SUN, angle: 90, mask: type === 'gf' ? this.mask : null, maskThreshold: 0.4 });
     if (type !== 'gf') return;
     const bricks = this.prop('tankBricks');
     if (bricks) Object.assign(bricks, { x: 445, y: 774 });
+  }
+
+  died() {
+    this.bf.screenEffect = null;
   }
 
   beatHit() {

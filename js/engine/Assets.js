@@ -160,9 +160,9 @@ export const Assets = {
     return load(key, persist, loader);
   },
 
-  async font(family, path) {
+  async font(family, path, weight = 'normal') {
     const data = await (await fetchFile(path)).arrayBuffer();
-    const face = new FontFace(family, data);
+    const face = new FontFace(family, data, { weight });
     await face.load();
     document.fonts.add(face);
   },

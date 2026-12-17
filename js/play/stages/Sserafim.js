@@ -1,11 +1,14 @@
 import { Save } from '../../data/Save.js';
+import { adjustColor } from '../../engine/AdjustColor.js';
 import { Assets, Paths } from '../../engine/Assets.js';
 import { Ease } from '../../engine/Ease.js';
+import { Effects } from '../../engine/Effects.js';
+import { clamp, lerp } from '../../engine/MathUtil.js';
+import { multiply, translate } from '../../engine/Matrix.js';
 import { parseColor } from '../../engine/Renderer.js';
 import { Sprite } from '../../engine/Sprite.js';
 import { loadCharacter } from '../characters/index.js';
 import { Backdrop } from './Backdrop.js';
-import { Shade } from './Rain.js';
 import { StageScript } from './StageScript.js';
 
 const GIRLS = {
@@ -21,6 +24,25 @@ const DUST = [
   { image: 'dust/dustBack', y: -1300, scroll: 1.25, scale: 3.5, alpha: 0.9, speed: -150, color: 0x886a60, rise: 100, time: 16 }
 ];
 const LIGHTS = ['truckLight1', 'truckLight2'];
+const UNSHADED = new Set(['truckLight1', 'truckLight2', 'backLightColor', 'backLightWhite', 'truckTest', 'solidCover']);
+const FADED = [6, -74, -24, -26];
+const CLEAR_TIME = 24;
+const FLOOR = { bottom: { x: 760, y: 1375, scroll: 1.05 }, top: { x: 790, y: 625, scroll: 0.93 } };
+const GLOW = 0.07;
+
+function dimmed(color, strength) {
+  const high = Math.max(...color);
+  const low = Math.min(...color);
+  const light = (high + low) / 2;
+  const range = high - low;
+  const target = light * strength;
+  if (!range) return [target, target, target];
+  const saturation = range / (light < 0.5 ? high + low : 2 - high - low);
+  const top = target < 0.5 ? target * (1 + saturation) : target + saturation - saturation * target;
+  const bottom = 2 * target - top;
+  return color.map((value) => bottom + ((value - low) / range) * (top - bottom));
+}
+
 const PULSES = [['backLightColor', 0.8], ['backLightWhite', 0.7]];
 
 export class Sserafim extends StageScript {
@@ -35,7 +57,7 @@ export class Sserafim extends StageScript {
 
   build() {
     const floor = this.prop('fucker');
-    if (floor) floor.alpha = 1;
+    if (floor) this.layFloor(floor);
     for (const name of ['backTablesCutscene', 'burgerCutscene', 'truckDoor']) this.prop(name).visible = false;
     this.prop('truckLight1').blend = 'screen';
     this.prop('backLightColor').blend = 'screen';
@@ -48,7 +70,11 @@ export class Sserafim extends StageScript {
       dust.zIndex = 2000;
       return this.stage.add(dust);
     });
-    this.dark = this.stage.add(new Shade(1800));
+    this.dark = { alpha: 0 };
+    this.tone = { hue: 0, saturation: 0, brightness: 0, contrast: 0 };
+    this.grading = Effects.live('sserafim');
+    this.shaded = [...this.stage.props].filter(([name]) => !UNSHADED.has(name)).map(([, prop]) => prop);
+    for (const prop of this.shaded) this.grade(prop);
     this.endings = ['end/end1', 'end/end2'].map((key) => {
       const sprite = this.sprite(key, 0, 0);
       sprite.setScale(0.67);
@@ -67,9 +93,45 @@ export class Sserafim extends StageScript {
       girl.type = 'dad';
       girl.setScroll(scroll);
       girl.zIndex = 1000;
+      this.grade(girl);
       girl.attach(this.stage, this.play);
       this.stage.add(girl);
     }
+  }
+
+  grade(sprite) {
+    if (this.grading) adjustColor(sprite, null, this.grading);
+  }
+
+  characterAdded(character) {
+    this.grade(character);
+  }
+
+  layFloor(floor) {
+    floor.alpha = 1;
+    floor.paint = (renderer, camera) => {
+      const { image, frame } = floor.frameData;
+      const place = ({ x, y, scroll }) => translate(camera.matrix, x - camera.scroll.x * scroll, y - camera.scroll.y * scroll).slice(4);
+      const [bottomX, bottomY] = place(FLOOR.bottom);
+      const [topX, topY] = place(FLOOR.top);
+      const matrix = [camera.matrix[0], 0, (bottomX - topX) / frame.h, (bottomY - topY) / frame.h, topX, topY];
+      renderer.draw(image, frame.x, frame.y, frame.w, frame.h, multiply(matrix, [1, 0, 0, 1, -frame.w / 2, 0]), floor.alpha, null, true, floor.tint);
+    };
+  }
+
+  updateShading() {
+    const { tone } = this;
+    this.grading?.set([tone.hue, tone.saturation, tone.brightness, tone.contrast]);
+    const strength = this.prop('backLightColor').alpha;
+    const { color } = this.prop('backLightColor');
+    const glow = dimmed([16, 8, 0].map((shift) => ((color >> shift) & 255) / 255), strength);
+    const lights = (this.prop('truckLight1').alpha + strength) * GLOW;
+    const dark = this.dark.alpha + (this.dark.alpha > 0.65 ? -lights : lights);
+    const tint = (shade, light) => glow.reduce((total, value) => (total << 8) | Math.round(clamp(lerp(1 - dark * shade, value, dark * light), 0, 1) * 255), 0);
+    const stage = tint(1, 0.5);
+    const character = tint(0.2, 1 / 3);
+    for (const prop of this.shaded) prop.color = stage;
+    for (const member of [...this.lineup, this.gf]) if (member) member.color = character;
   }
 
   showSet(cutscene) {
@@ -113,6 +175,8 @@ export class Sserafim extends StageScript {
     if (this.gf) this.gf.visible = true;
     this.dark.alpha = 0;
     tweens.cancel(this.dark);
+    tweens.cancel(this.tone);
+    [this.tone.hue, this.tone.saturation, this.tone.brightness, this.tone.contrast] = FADED;
     for (const name of ['solidCover', 'truckLight1', 'truckLight2', 'backLightColor', 'backLightWhite']) {
       tweens.cancel(this.prop(name));
       this.prop(name).alpha = 0;
@@ -166,6 +230,7 @@ export class Sserafim extends StageScript {
   }
 
   update(elapsed) {
+    this.updateShading();
     for (const girl of Object.values(this.girls)) girl.updateSinging(elapsed, this.play.conductor);
   }
 
@@ -207,6 +272,7 @@ export class Sserafim extends StageScript {
     if (this.play.iconOpponent) this.play.iconOpponent.visible = true;
     const { tweens } = this.play;
     tweens.timer(1, () => (this.prop('truckDoor').visible = true));
+    tweens.tween(this.tone, { hue: 0, saturation: 0, brightness: 0, contrast: 0 }, CLEAR_TIME, { ease: Ease.sineOut });
     this.dust.forEach((dust, index) => {
       const { rise, time } = DUST[index];
       tweens.tween(dust, { alpha: 0, y: dust.y + rise }, time, { ease: Ease.sineOut });

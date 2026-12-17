@@ -1,5 +1,6 @@
 import { HEIGHT, WIDTH } from '../config.js';
 import { Effects } from './Effects.js';
+import { FILTERS } from './Filters.js';
 import { IDENTITY, translate } from './Matrix.js';
 import { Native } from './Native.js';
 import { NEUTRAL, paintRaster, placeRaster, RASTER_LIMIT } from './Renderer.js';
@@ -12,6 +13,8 @@ const PLANE_WORD = 13;
 const FIRST_BACKDROP = 4;
 const LAST_BACKDROP = 8;
 const ERASE = 9;
+const FIRST_FILTER = 16;
+const SCREEN = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
 const BLENDS = { add: 1, multiply: 2, screen: 3, overlay: 4, darken: 5, lighten: 6, hardlight: 7, difference: 8 };
 const ATTRIBUTES = [[4, 0], [2, 16], [4, 24], [4, 40, true], [4, 44, true]];
 const OPEN_PLANES = new Float32Array([0, 0, 1e6, 0, 0, 1e6, 0, 0, 1e6, 0, 0, 1e6]);
@@ -43,6 +46,7 @@ export class GpuRenderer {
     this.lastCollect = 0;
     this.depth = 0;
     this.clips = [];
+    this.filters = [];
     this.lost = false;
     this.setup();
     canvas.addEventListener('webglcontextlost', (event) => {
@@ -75,13 +79,16 @@ export class GpuRenderer {
       gl.enableVertexAttribArray(index);
       gl.vertexAttribDivisor(index, 1);
     }
+    this.filterPrograms = new Map();
+    this.blank = this.createTexture();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     this.programs = FRAGMENTS.map((fragment) => this.compile(fragment));
     gl.enable(gl.BLEND);
     gl.disable(gl.DITHER);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   }
 
-  compile(fragment) {
+  link(fragment) {
     const { gl } = this;
     const program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -92,6 +99,12 @@ export class GpuRenderer {
     }
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program) || 'Shader error');
+    return program;
+  }
+
+  compile(fragment) {
+    const { gl } = this;
+    const program = this.link(fragment);
     const locate = (name) => gl.getUniformLocation(program, name);
     const entry = { program, effects: locate('u_effects'), scale: locate('u_scale'), planes: locate('u_planes'), mode: locate('u_mode'), version: -1 };
     gl.useProgram(program);
@@ -199,6 +212,7 @@ export class GpuRenderer {
     this.frame++;
     this.depth = 0;
     this.clips.length = 0;
+    this.filters.length = 0;
     this.api.begin();
   }
 
@@ -309,6 +323,49 @@ export class GpuRenderer {
     this.quad(id, 0, height, width, -height, [WIDTH / width, 0, 0, HEIGHT / height, 0, 0], alpha, operation === 'destination-in' ? ERASE : 0, false, 0, NEUTRAL);
   }
 
+  filter(type, uniforms, paint, { x, y, w, h } = SCREEN, paintMask = null) {
+    if (w <= 0 || h <= 0) return;
+    this.pushLayer();
+    paint();
+    let mask = 0;
+    if (paintMask) {
+      this.pushLayer();
+      paintMask();
+      this.api.pop_layer();
+      mask = this.layers[--this.depth].id;
+    }
+    this.api.pop_layer();
+    const { id } = this.layers[--this.depth];
+    this.filters.push({ type, uniforms, mask });
+    this.quad(id, 0, 0, w, h, [1, 0, 0, 1, x, y], 1, FIRST_FILTER + this.filters.length - 1, false, 0, NEUTRAL);
+  }
+
+  programOf(type) {
+    let entry = this.filterPrograms.get(type);
+    if (!entry) {
+      entry = { program: this.link(FILTERS[type]), locations: {} };
+      this.filterPrograms.set(type, entry);
+      this.gl.useProgram(entry.program);
+      this.gl.uniform1i(this.gl.getUniformLocation(entry.program, 'u_layer'), 0);
+      this.gl.uniform1i(this.gl.getUniformLocation(entry.program, 'u_mask'), SLOTS);
+    }
+    return entry;
+  }
+
+  useFilter({ type, uniforms, mask }) {
+    const { gl } = this;
+    const { program, locations } = this.programOf(type);
+    gl.useProgram(program);
+    for (const [name, value] of Object.entries(uniforms)) {
+      locations[name] ??= gl.getUniformLocation(program, name);
+      const list = [value].flat();
+      if (list.length > 4) gl.uniform4fv(locations[name], list);
+      else gl[`uniform${list.length}fv`](locations[name], list);
+    }
+    gl.activeTexture(gl.TEXTURE0 + SLOTS);
+    gl.bindTexture(gl.TEXTURE_2D, this.entries.get(mask)?.texture ?? this.blank);
+  }
+
   setBlend(blend) {
     const { gl } = this;
     if (blend === 2) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
@@ -355,6 +412,16 @@ export class GpuRenderer {
     }
   }
 
+  release(texture) {
+    const { gl } = this;
+    for (let slot = 0; slot < SLOTS; slot++) {
+      if (this.bound[slot] !== texture) continue;
+      gl.activeTexture(gl.TEXTURE0 + slot);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.bound[slot] = null;
+    }
+  }
+
   point(first) {
     const { gl } = this;
     const base = first * INSTANCE_SIZE;
@@ -384,7 +451,11 @@ export class GpuRenderer {
         const complex = blend >= FIRST_BACKDROP && blend <= LAST_BACKDROP;
         if (complex) this.copyBackdrop(depth);
         this.bindTextures(words, at + 5, words[at + 4]);
-        const program = this.programs[complex ? 2 : clipped ? 1 : 0];
+        if (blend >= FIRST_FILTER) {
+          this.useFilter(this.filters[blend - FIRST_FILTER]);
+          current = null;
+        }
+        const program = blend >= FIRST_FILTER ? null : this.programs[complex ? 2 : clipped ? 1 : 0];
         if (program !== current) {
           current = program;
           this.use(program, planes);
@@ -397,7 +468,9 @@ export class GpuRenderer {
         this.point(words[at + 1]);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, words[at + 2]);
       } else if (kind === 1) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.layers[depth++].framebuffer);
+        const layer = this.layers[depth++];
+        this.release(this.entries.get(layer.id).texture);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       } else if (kind === 2) {

@@ -36,6 +36,7 @@ export class Sprite {
     this.atlas = null;
     this.staticFrame = 0;
     this.tint = null;
+    this.screenEffect = null;
     this.colorValue = 0xffffff;
     this.animation = new AnimationController(this);
   }
@@ -211,6 +212,11 @@ export class Sprite {
 
   draw(renderer, camera) {
     if (!this.visible || this.alpha <= 0) return;
+    if (this.screenEffect && renderer.filter) this.screenEffect(renderer, camera, (mask) => this.paint(renderer, camera, mask));
+    else this.paint(renderer, camera);
+  }
+
+  paint(renderer, camera, mask = null) {
     let matrix = this.matrix(camera);
     if (this.solid) {
       renderer.rect(matrix, this.solid.width, this.solid.height, this.colorValue, this.alpha, this.blend);
@@ -221,6 +227,7 @@ export class Sprite {
     const flipY = this.flipY !== (animation?.flipY ?? false);
     const timeline = this.timeline;
     if (timeline) {
+      if (mask) return;
       const bounds = timeline.bounds;
       if (this.stageMatrix) {
         const stage = timeline.atlas.matrix;
@@ -241,6 +248,12 @@ export class Sprite {
     matrix = translate(matrix, frame.offsetX, frame.offsetY);
     if (frame.rotated) matrix = multiply(matrix, [0, -1, 1, 0, 0, frame.w]);
     if (!this.isOnScreen(matrix, frame)) return;
+    if (mask) {
+      const across = mask.width / image.width;
+      const down = mask.height / image.height;
+      renderer.draw(mask, frame.x * across, frame.y * down, frame.w * across, frame.h * down, scale(matrix, 1 / across, 1 / down), 1, null, false);
+      return;
+    }
     renderer.draw(image, frame.x, frame.y, frame.w, frame.h, matrix, this.alpha, this.blend, this.smooth, this.tint);
   }
 

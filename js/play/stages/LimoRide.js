@@ -1,10 +1,34 @@
 import { adjustColor } from '../../engine/AdjustColor.js';
 import { chance, randomInt } from '../../engine/MathUtil.js';
 import { Assets, Paths } from '../../engine/Assets.js';
+import { Frames } from '../../engine/Frames.js';
 import { Backdrop } from './Backdrop.js';
 import { StageScript } from './StageScript.js';
 
-export class LimoRide extends StageScript {
+const OVERLAY = 'limo/limoOverlay';
+
+function blendSky(image, overlay) {
+  const canvas = document.createElement('canvas');
+  const { width, height } = image;
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  context.globalCompositeOperation = 'overlay';
+  const left = overlay.width * 0.1;
+  const top = overlay.height * 0.2;
+  const across = overlay.width - left;
+  const down = overlay.height - top;
+  const right = width * 0.9;
+  const bottom = height * 0.8;
+  context.drawImage(overlay, left, top, across, down, 0, 0, right, bottom);
+  context.drawImage(overlay, overlay.width - 1, top, 1, down, right, 0, width - right, bottom);
+  context.drawImage(overlay, left, overlay.height - 1, across, 1, 0, bottom, right, height - bottom);
+  context.drawImage(overlay, overlay.width - 1, overlay.height - 1, 1, 1, right, bottom, width - right, height - bottom);
+  return canvas;
+}
+
+class LimoBase extends StageScript {
   load() {
     return this.loadSounds('carPass0', 'carPass1');
   }
@@ -31,6 +55,19 @@ export class LimoRide extends StageScript {
   }
 }
 
+export class LimoRide extends LimoBase {
+  load() {
+    return Promise.all([super.load(), Assets.image(Paths.image(OVERLAY, this.stage.level))]);
+  }
+
+  build() {
+    super.build();
+    const sunset = this.prop('limoSunset');
+    const { image } = sunset.frameData;
+    sunset.setSheet(Frames.grid(blendSky(image.source ?? image, Assets.get(Paths.image(OVERLAY, this.stage.level)))));
+  }
+}
+
 const ERECT_COLOR = { hue: -30, saturation: -20, brightness: -30 };
 
 const MISTS = [
@@ -41,7 +78,7 @@ const MISTS = [
   { image: 'mistMid', y: -450, range: 150, rate: 0.2, scroll: 0.2, zIndex: 15, color: 0xe7a480, alpha: 1, speed: 100, scale: 1.5 }
 ];
 
-export class LimoRideErect extends LimoRide {
+export class LimoRideErect extends LimoBase {
   load() {
     return Promise.all([super.load(), this.loadImages('limo/erect/mistMid', 'limo/erect/mistBack')]);
   }

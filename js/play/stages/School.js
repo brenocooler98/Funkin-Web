@@ -1,4 +1,5 @@
-import { adjustColor } from '../../engine/AdjustColor.js';
+import { Paths } from '../../engine/Assets.js';
+import { loadMask, rimLight } from '../../engine/RimLight.js';
 import { StageScript } from './StageScript.js';
 import { makeWiggly } from './WigglySprite.js';
 
@@ -12,15 +13,30 @@ export class School extends StageScript {
   }
 }
 
+const SUNSET = { brightness: -66, hue: -10, contrast: 24, saturation: -23 };
+const SUNSET_FAR = { brightness: -42, hue: -10, contrast: 5, saturation: -25 };
+const GLOW = 0x52351d;
+const MASKS = { 'bf-pixel': 'bfPixel', 'pico-pixel': 'picoPixel', 'gf-pixel': 'gfPixel', 'nene-pixel': 'nenePixel', senpai: 'senpai', 'senpai-angry': 'senpai', speaker: 'aBotPixelSpeaker' };
+
 export class SchoolErect extends School {
+  async load() {
+    const { player, girlfriend, opponent } = this.play.metadata.playData.characters;
+    const ids = [player, girlfriend, opponent, girlfriend === 'nene-pixel' ? 'speaker' : null].filter((id) => MASKS[id]);
+    const masks = await Promise.all(ids.map((id) => loadMask(Paths.image(`weeb/erect/masks/${MASKS[id]}_mask`, 'week6'))));
+    this.masks = Object.fromEntries(ids.map((id, index) => [id, masks[index]]));
+  }
+
   characterAdded(character, type) {
-    adjustColor(character, type === 'gf' ? { brightness: -42, hue: -10, contrast: 5, saturation: -25 } : { brightness: -66, hue: -10, contrast: 24, saturation: -23 });
+    const far = type === 'gf';
+    rimLight(character, { colors: far ? SUNSET_FAR : SUNSET, color: GLOW, angle: 90, distance: far ? 3 : 5, threshold: far ? 0.3 : 0.1, mask: this.masks[character.id] });
+    const speaker = character.abot?.speaker;
+    if (speaker) rimLight(speaker, { colors: SUNSET, color: GLOW, angle: 90, distance: 5, threshold: 1, mask: this.masks.speaker, maskThreshold: 0 });
   }
 }
 
 export class SchoolEvil extends StageScript {
   build() {
-    const settings = { backTrees: [1.6, 1.6, 0.011], school: [2, 4, 0.017], street: [2, 4, 0.007], trees: [2, 4, 0.007] };
+    const settings = { backTrees: [1.6, 1.6, 0.011], school: [2, 4, 0.017], street: [2, 4, 0.007], trees: [2, 4, 0.007], evilstreet: [2, 4, 0.007], backspikes: [1.6, 1.6, 0.011], backspike: [2, 4, 0.01] };
     for (const [name, values] of Object.entries(settings)) {
       const prop = this.prop(name);
       if (prop) makeWiggly(prop, ...values);

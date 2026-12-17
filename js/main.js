@@ -49,6 +49,7 @@ async function main() {
   await Promise.all([
     Assets.font('VCR', 'fonts/vcr.ttf'),
     Assets.font('5by7', 'fonts/5by7.ttf'),
+    Assets.font('5by7', 'fonts/5by7_b.ttf', 'bold').catch(() => {}),
     AtlasText.preload(),
     SoundEffects.preload(['scrollMenu', 'confirmMenu', 'cancelMenu'], null, true)
   ]);

@@ -12,6 +12,13 @@ class AdjustedImage {
 }
 
 const indices = new Map();
+let count = 0;
+
+function write(index, values) {
+  const pointer = Native.api.adjust_rows(...values);
+  Effects.rows.set(new Float32Array(Native.memory.buffer, pointer, 12), (index - 1) * 12);
+  Effects.version++;
+}
 
 export const Effects = {
   enabled: false,
@@ -22,13 +29,19 @@ export const Effects = {
     const key = values.join();
     let index = indices.get(key);
     if (!index) {
-      if (indices.size >= EFFECT_LIMIT) return null;
-      index = indices.size + 1;
+      if (count >= EFFECT_LIMIT) return null;
+      index = ++count;
       indices.set(key, index);
-      const pointer = Native.api.adjust_rows(...values);
-      Effects.rows.set(new Float32Array(Native.memory.buffer, pointer, 12), (index - 1) * 12);
-      Effects.version++;
+      write(index, values);
     }
     return new AdjustedImage(image.source ?? image, index);
+  },
+
+  live(id) {
+    if (!Effects.enabled) return null;
+    const index = indices.get(id) ?? (count < EFFECT_LIMIT ? ++count : 0);
+    if (!index) return null;
+    indices.set(id, index);
+    return { id, wrap: (image) => new AdjustedImage(image.source ?? image, index), set: (values) => write(index, values) };
   }
 };

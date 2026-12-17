@@ -95,12 +95,21 @@ export class ABot extends Base {
       this.whites.color = adjustRgb(0xffffff, { ...colors, brightness: colors.brightness / 2 });
     }
     if (barColors) adjustColor(this.bars.members[0], barColors);
+    if (dark) {
+      this.lit = new Sprite().setAtlas(Assets.get(`atlas:${folderOf('abot/abotSystem')}`));
+      this.lit.animation.addTimeline('dance');
+      this.lit.animation.play('dance');
+      this.lit.animation.finish();
+      this.lit.visible = false;
+      this.layers.unshift([this.lit, -0.5]);
+    }
     this.parts = dark || colors ? [] : [this.body, this.back, this.whites, this.pupils, this.bars.members[0]];
   }
 
   static load({ dark = false } = {}) {
     return Promise.all([
       AnimateAtlas.load(folderOf(dark ? 'abot/dark/abotSystem' : 'abot/abotSystem')),
+      dark ? AnimateAtlas.load(folderOf('abot/abotSystem')) : null,
       AnimateAtlas.load(folderOf('abot/systemEyes')),
       ...['abot/stereoBG', 'abot/aBotViz'].map((key) => Frames.auto(Paths.image(`shared:characters/${key}`)))
     ]);
@@ -108,14 +117,24 @@ export class ABot extends Base {
 
   place(x, y) {
     const positions = [[this.body, 0, 0], [this.bars, 207, 84], [this.whites, 40, 250], [this.pupils, 50, 238], [this.back, 150, 30]];
+    if (this.lit) positions.push([this.lit, 0, 0]);
     for (const [part, left, top] of positions) {
       part.x = x + left;
       part.y = y + top;
     }
   }
 
+  set darkness(value) {
+    if (!this.lit) return;
+    this.lit.visible = value < 1;
+    this.body.alpha = value;
+    const mix = (dark) => Math.round(255 + (dark - 255) * value);
+    this.whites.color = (mix(0x6f) << 16) | (mix(0x96) << 8) | mix(0xce);
+  }
+
   dance() {
     this.body.animation.play('dance', true, false, 1);
+    this.lit?.animation.play('dance', true, false, 1);
   }
 
   look(left) {
@@ -143,7 +162,7 @@ export class PixelABot extends Base {
     this.layers = [[this.body, 0], [this.bars, -1], [this.back, -2], [this.speaker, -3], [this.head, -4]];
     this.parts = [];
     this.facingLeft = false;
-    for (const part of [this.head, this.body, this.speaker, this.back, this.bars.members[0]]) adjustColor(part, { hue: -10, saturation: -23, brightness: -66, contrast: 24 });
+    for (const part of [this.head, this.body, this.back, this.bars.members[0]]) adjustColor(part, { hue: -10, saturation: -23, brightness: -66, contrast: 24 });
   }
 
   static load() {

@@ -35,6 +35,8 @@ const DIFFICULTY_X = 90;
 const LONG_PRESS = 500;
 const LEAVE_TIME = 0.5;
 const BACK_ALPHA = 0.3;
+const HEADER_Y = 8;
+const HEADER_STROKE = { stroke: true, borderSize: 2 };
 const SWITCH_TIME = 0.8;
 const RETURN_TIME = 0.96;
 const DJ_AREA = { left: 10, right: 360, top: 230, bottom: 710 };
@@ -115,8 +117,8 @@ export class FreeplayState extends MenuState {
     });
     this.selectorShift = { x: 0 };
     this.bar = { y: -64 };
-    this.header = new Text(8, 10, 'FREEPLAY', 48);
-    this.ost = new Text(WIDTH - 8, 10, 'OFFICIAL OST', 48, { align: 'right' });
+    this.header = new Text(8, HEADER_Y, 'FREEPLAY', 48, HEADER_STROKE);
+    this.ost = new Text(WIDTH - 8, HEADER_Y, 'OFFICIAL OST', 48, { ...HEADER_STROKE, align: 'right' });
     this.scoreShift = { x: 0 };
     this.highscore = new Sprite(WIDTH - 420, 70);
     this.highscore.setSheet(sheetOf('highscore'));
@@ -589,7 +591,7 @@ export class FreeplayState extends MenuState {
     renderer.rect(top.matrix, WIDTH, Math.max(0, 64 + this.bar.y), 0x000000);
     if (this.infoVisible) {
       for (const text of [this.header, this.ost]) {
-        text.y = 10 + this.bar.y;
+        text.y = HEADER_Y + this.bar.y;
         text.draw(renderer, top);
       }
     }

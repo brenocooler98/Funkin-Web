@@ -19,6 +19,7 @@ It reads the same data files as the original game (characters, stages, note styl
 - The original cutscenes: videos with subtitles, dialogue and in-game scenes
 - Mobile Options with the original Arrows and Four Lanes hitboxes, and switches to hide the hitbox and the pause button
 - An update screen when a new version of the site is published
+- Stage shaders from the original: rain, rim lighting, color grading, sky overlay and lightning
 - The original mobile main menu on touch screens, with the Options and Back buttons and the gyroscope pan
 - Scores and ranks saved in the browser
 

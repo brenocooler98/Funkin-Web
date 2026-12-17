@@ -1,17 +1,17 @@
 import { WIDTH } from '../../config.js';
-import { adjustColor } from '../../engine/AdjustColor.js';
 import { chance, randomFloat, randomInt } from '../../engine/MathUtil.js';
+import { rimLight } from '../../engine/RimLight.js';
 import { Sprite } from '../../engine/Sprite.js';
 
 const LIMIT = 4;
 const AHEAD = 3000;
 
 export class Tankmen {
-  constructor(stage, conductor, sheet, { scale = 1, colors = null, y = () => 200 + randomInt(50, 100) } = {}) {
+  constructor(stage, conductor, sheet, { scale = 1, rim = null, y = () => 200 + randomInt(50, 100) } = {}) {
     this.stage = stage;
     this.conductor = conductor;
     this.sheet = sheet;
-    this.settings = { scale, colors, y };
+    this.settings = { scale, rim, y };
     this.runners = [];
     this.queue = [];
   }
@@ -33,7 +33,7 @@ export class Tankmen {
     runner.flipX = !goingRight;
     runner.zIndex = 30;
     Object.assign(runner, { time, goingRight, ending: randomFloat(50, 200), speed: randomFloat(0.6, 1), gone: 0 });
-    if (this.settings.colors) adjustColor(runner, this.settings.colors);
+    if (this.settings.rim) rimLight(runner, this.settings.rim);
     this.runners.push(runner);
     this.stage.add(runner);
     this.stage.sort();

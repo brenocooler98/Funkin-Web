@@ -76,13 +76,15 @@ export class CheckboxItem extends PreferenceItem {
 
 class ValueItem extends PreferenceItem {
   constructor(y, name, description) {
-    super(y, name, description, () => {});
+    super(y, name, description, () => this.advance());
     this.valueText = new AtlasText(15, y, '', 'default');
   }
 
   get indent() {
     return this.valueText.width - 75;
   }
+
+  advance() {}
 
   change() {}
 
@@ -153,8 +155,12 @@ export class EnumItem extends ValueItem {
     return this.read();
   }
 
+  advance(direction = 1) {
+    this.write(this.values[wrap(this.values.indexOf(this.read()) + direction, this.values.length)]);
+  }
+
   change() {
     const direction = this.selected ? Math.sign(Input.horizontal()) : 0;
-    if (direction) this.write(this.values[wrap(this.values.indexOf(this.read()) + direction, this.values.length)]);
+    if (direction) this.advance(direction);
   }
 }

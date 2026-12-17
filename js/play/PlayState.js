@@ -29,7 +29,7 @@ import { combineTallies, completionOf, DROP_THRESHOLD, emptyTallies, HEALTH, HEA
 import { SongEvents } from './SongEvents.js';
 import { createSongScript } from './songs/index.js';
 import { Stage } from './Stage.js';
-import { Strumline } from './Strumline.js';
+import { Strumline, usesArrows } from './Strumline.js';
 
 const DRIFT_THRESHOLD = 65;
 const SCORE_FONT = 'fonts/vcr-bmp';
@@ -129,7 +129,8 @@ export class PlayState extends State {
   }
 
   buildHud() {
-    const downscroll = Save.options.downscroll;
+    this.arrows = usesArrows();
+    const downscroll = this.arrows || Save.options.downscroll;
     this.bar = Sprite.from(Paths.image('healthBar'), 0, downscroll ? HEIGHT * 0.1 : HEIGHT * 0.9).screenCenter('X');
     this.fill = { x: this.bar.x + 4, y: this.bar.y + 4, width: Math.trunc(this.bar.width - 8), height: Math.trunc(this.bar.height - 8) };
     this.scoreText = new BitmapText(this.bar.x + this.bar.width - 190, this.bar.y + 30, SCORE_FONT, -1);
@@ -147,8 +148,8 @@ export class PlayState extends State {
 
   buildStrumlines() {
     const { notes, scrollSpeed } = this.chart;
-    this.player = new Strumline(this.style, true, notes.filter((note) => note.player), scrollSpeed, this.conductor, this.tweens);
-    this.opponent = new Strumline(this.style, false, notes.filter((note) => !note.player), scrollSpeed, this.conductor, this.tweens);
+    this.player = new Strumline(this.style, true, notes.filter((note) => note.player), scrollSpeed, this.conductor, this.tweens, this.arrows);
+    this.opponent = new Strumline(this.style, false, notes.filter((note) => !note.player), scrollSpeed, this.conductor, this.tweens, this.arrows);
   }
 
   resetValues() {
@@ -175,6 +176,7 @@ export class PlayState extends State {
     this.hudHidden = false;
     this.hudAlpha = 1;
     this.songScript.start();
+    Input.zoneAreas = this.arrows ? this.player.touchAreas : null;
     this.stage.script.start();
     for (const event of this.chart.events) event.done = false;
   }
@@ -655,7 +657,7 @@ export class PlayState extends State {
   }
 
   drawHud(renderer, hud) {
-    if (!this.paused && !this.cutscene && !Save.options.invisibleHitbox) drawTouchZones(renderer, hud.matrix);
+    if (!this.arrows && !this.paused && !this.cutscene && !Save.options.invisibleHitbox) drawTouchZones(renderer, hud.matrix);
     this.countdowns.draw(renderer, hud);
     this.bar.draw(renderer, hud);
     const { x, y, width, height } = this.fill;
@@ -678,6 +680,7 @@ export class PlayState extends State {
     document.removeEventListener('visibilitychange', this.onVisibility);
     Input.zones = false;
     Input.zoneFilter = null;
+    Input.zoneAreas = null;
     for (const track of this.tracks) track.destroy();
     for (const sound of this.sounds) sound.destroy();
     this.sounds.clear();

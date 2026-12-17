@@ -34,6 +34,10 @@ export class TitleState extends MenuState {
     this.quote = lines[randomInt(0, lines.length - 1)];
   }
 
+  get canReload() {
+    return !this.confirmed;
+  }
+
   create() {
     this.logo = this.add(Sprite.from(LOGO, -150, -100));
     this.logo.animation.addByPrefix('bump', 'logo bumpin');

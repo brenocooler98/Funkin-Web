@@ -55,6 +55,7 @@ class InputManager {
     this.touch = matchMedia('(pointer: coarse)').matches;
     this.zones = false;
     this.zoneFilter = null;
+    this.zoneAreas = null;
     this.canvas = null;
   }
 
@@ -121,17 +122,28 @@ class InputManager {
   }
 
   zoneOf(event) {
+    if (this.zoneAreas) {
+      const point = this.locate(event);
+      return this.zoneAreas.findIndex(({ x, y, width, height }) => point.x >= x && point.x < x + width && point.y >= y && point.y < y + height);
+    }
     return Math.max(0, Math.min(3, Math.floor((Display.locate(event).x / Display.width) * 4)));
+  }
+
+  enterZone(pointer, zone, time) {
+    if (zone === pointer.zone) return;
+    if (pointer.zone >= 0) this.queue.push({ direction: pointer.zone, key: pointer.key, down: false, time });
+    if (zone >= 0) this.queue.push({ direction: zone, key: pointer.key, down: true, time });
+    pointer.zone = zone;
   }
 
   pointerDown(event) {
     const point = this.locate(event);
     this.touch = event.pointerType !== 'mouse';
     this.presses.push({ time: event.timeStamp, point });
-    const pointer = { start: point, last: point, current: point, time: event.timeStamp, moved: false, consumed: false, zone: -1, key: `pointer${event.pointerId}` };
+    const pointer = { start: point, last: point, current: point, time: event.timeStamp, moved: false, consumed: false, zoned: false, zone: -1, key: `pointer${event.pointerId}` };
     if (this.zones && this.touch && !this.zoneFilter?.(point)) {
-      pointer.zone = this.zoneOf(event);
-      this.queue.push({ direction: pointer.zone, key: pointer.key, down: true, time: event.timeStamp });
+      pointer.zoned = true;
+      this.enterZone(pointer, this.zoneOf(event), event.timeStamp);
     }
     this.pointers.set(event.pointerId, pointer);
   }
@@ -141,13 +153,8 @@ class InputManager {
     if (!pointer) return;
     const point = this.locate(event);
     pointer.current = point;
-    if (pointer.zone >= 0) {
-      const zone = this.zoneOf(event);
-      if (zone !== pointer.zone) {
-        this.queue.push({ direction: pointer.zone, key: pointer.key, down: false, time: event.timeStamp });
-        this.queue.push({ direction: zone, key: pointer.key, down: true, time: event.timeStamp });
-        pointer.zone = zone;
-      }
+    if (pointer.zoned) {
+      this.enterZone(pointer, this.zoneOf(event), event.timeStamp);
       return;
     }
     const dx = point.x - pointer.start.x;
@@ -172,8 +179,8 @@ class InputManager {
     const pointer = this.pointers.get(event.pointerId);
     if (!pointer) return;
     this.pointers.delete(event.pointerId);
-    if (pointer.zone >= 0) {
-      this.queue.push({ direction: pointer.zone, key: pointer.key, down: false, time: event.timeStamp });
+    if (pointer.zoned) {
+      this.enterZone(pointer, -1, event.timeStamp);
     } else if (!pointer.moved && !pointer.consumed && !cancelled) {
       this.taps.push(this.locate(event));
     }

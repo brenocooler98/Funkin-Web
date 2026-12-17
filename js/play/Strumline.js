@@ -1,6 +1,7 @@
 import { HEIGHT, WIDTH } from '../config.js';
 import { Save } from '../data/Save.js';
 import { Ease } from '../engine/Ease.js';
+import { Input } from '../engine/Input.js';
 import { multiply } from '../engine/Matrix.js';
 import { randomInt } from '../engine/MathUtil.js';
 import { HIT_WINDOW } from './Scoring.js';
@@ -14,11 +15,29 @@ const PIXELS_PER_MS = 0.45;
 const SPLASH_CAP = 6;
 const CONFIRM_TIME = 0.15;
 
+const CLASSIC = { scale: 1, spacing: 1, gap: 0, noteScale: 1, background: { x: 16, scale: 1 } };
+const ARROWS_SCALE = (HEIGHT / WIDTH) * 1.95;
+const ARROWS_SPACING = (HEIGHT / WIDTH) * 2.8;
+const ARROWS = {
+  player: {
+    scale: ARROWS_SCALE,
+    spacing: ARROWS_SPACING,
+    gap: 35,
+    noteScale: ARROWS_SCALE - (HEIGHT / WIDTH) * 0.2,
+    background: { x: 116, scale: 1.84 },
+    place: (height, isPixel) => ({ x: (WIDTH - SPACING * 4 * ARROWS_SPACING * ARROWS_SCALE) / 2 + 48, y: (HEIGHT - height) * 0.95 - 24 + (isPixel ? -10 : 10) })
+  },
+  opponent: { ...CLASSIC, scale: 0.4, mini: true, place: () => ({ x: 18, y: 7.2 }) }
+};
+
+export const usesArrows = () => Input.touch && Save.options.hitboxMode === 'Arrows';
+
 class Receptor {
-  constructor(style, direction, isPlayer) {
+  constructor(style, direction, isPlayer, scale) {
     this.direction = direction;
     this.isPlayer = isPlayer;
     this.sprite = style.strumSprite(direction);
+    this.sprite.setScale(this.sprite.scale.x * scale);
     this.timer = -1;
     this.shift = 0;
     this.alpha = 1;
@@ -67,7 +86,8 @@ class Receptor {
 }
 
 export class Strumline {
-  constructor(style, isPlayer, notes, scrollSpeed, conductor, tweens) {
+  constructor(style, isPlayer, notes, scrollSpeed, conductor, tweens, arrows = false) {
+    this.layout = arrows ? ARROWS[isPlayer ? 'player' : 'opponent'] : CLASSIC;
     this.style = style;
     this.isPlayer = isPlayer;
     this.conductor = conductor;
@@ -75,11 +95,12 @@ export class Strumline {
     this.baseSpeed = scrollSpeed;
     this.scrollSpeed = scrollSpeed;
     this.data = notes;
-    this.downscroll = Save.options.downscroll;
+    this.downscroll = arrows || Save.options.downscroll;
     this.offsets = style.asset('noteStrumline').offsets ?? [0, 0];
-    this.receptors = [0, 1, 2, 3].map((direction) => new Receptor(style, direction, isPlayer));
+    this.receptors = [0, 1, 2, 3].map((direction) => new Receptor(style, direction, isPlayer, this.layout.scale));
     this.x = isPlayer ? WIDTH / 2 + 48 : 48;
     this.y = this.downscroll ? HEIGHT - this.receptors[0].sprite.height - 24 - this.offsets[1] : 24;
+    if (arrows) Object.assign(this, this.layout.place(this.receptors[0].sprite.height, style.isPixel));
     this.held = [new Set(), new Set(), new Set(), new Set()];
     this.splashes = [];
     this.covers = [];
@@ -106,11 +127,22 @@ export class Strumline {
   }
 
   get width() {
-    return SPACING * 4 - 8;
+    return this.layout === ARROWS.player ? SPACING * 4 * ARROWS_SPACING * ARROWS_SCALE : SPACING * 4 - 8;
   }
 
   xOf(direction) {
-    return this.x + direction * SPACING;
+    const { scale, spacing, gap } = this.layout;
+    return this.x + direction * SPACING * spacing * scale + (direction < 2 ? -2 * gap : gap);
+  }
+
+  get touchAreas() {
+    const pixel = this.style.isPixel;
+    return this.receptors.map(({ direction, sprite }) => ({
+      x: this.xOf(direction) + INITIAL_OFFSET + this.offsets[0] - sprite.width * 0.175 - (pixel ? 43.265 : 0),
+      y: this.y + this.offsets[1] - 220 - (pixel ? 57.65 : 0),
+      width: sprite.width * 1.35 + (pixel ? 93.05 : 0),
+      height: HEIGHT
+    }));
   }
 
   noteY(time) {
@@ -148,6 +180,10 @@ export class Strumline {
       this.nextIndex++;
       if (data.time < this.startTime || data.time < position - HIT_WINDOW) continue;
       const note = { ...data, sprite: this.style.noteSprite(data.direction), hit: false, missed: false, handled: false, ghosted: false, hold: null };
+      if (this.layout.noteScale !== 1) {
+        note.sprite.setScale(note.sprite.scale.x * this.layout.noteScale);
+        note.sprite.updateHitbox();
+      }
       note.sprite.x = this.xOf(note.direction) - (note.sprite.width - STRUMLINE_SIZE) / 2 - NUDGE;
       if (data.length > 0) {
         note.hold = { note, time: data.time, direction: data.direction, full: data.length, length: data.length, hit: false, missed: false, handled: false, dead: false, alpha: 1, cover: null };
@@ -304,13 +340,15 @@ export class Strumline {
   draw(renderer, camera) {
     if (this.hidden) return;
     const background = Save.options.strumlineBackground / 100;
-    if (background > 0) renderer.rect(multiply(camera.matrix, [1, 0, 0, 1, this.x - 16, 0]), SPACING * 4 + 32, HEIGHT, 0x000000, background);
+    const { mini, background: area } = this.layout;
+    if (background > 0 && !mini) renderer.rect(multiply(camera.matrix, [1, 0, 0, 1, this.x - area.x, 0]), (SPACING * 4 + 32) * area.scale, HEIGHT, 0x000000, background);
     for (const receptor of this.receptors) {
       receptor.sprite.x = this.xOf(receptor.direction) + INITIAL_OFFSET + this.offsets[0];
       receptor.sprite.y = this.y + this.offsets[1] + receptor.shift;
       receptor.sprite.alpha = receptor.alpha;
       receptor.sprite.draw(renderer, camera);
     }
+    if (mini) return;
     for (const hold of this.holds) this.drawHold(renderer, camera, hold);
     for (const note of this.notes) note.sprite.draw(renderer, camera);
     for (const cover of this.covers) cover.draw(renderer, camera);

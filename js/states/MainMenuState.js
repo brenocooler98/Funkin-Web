@@ -71,6 +71,10 @@ export class MainMenuState extends MenuState {
     this.playMenuMusic();
   }
 
+  get canReload() {
+    return !this.busy;
+  }
+
   get images() {
     return imagesOf([...this.group.members, ...this.items]);
   }

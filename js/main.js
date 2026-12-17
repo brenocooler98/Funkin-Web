@@ -9,7 +9,10 @@ import { Native } from './engine/Native.js';
 import { context, SoundEffects, Volume } from './engine/Sound.js';
 import { AtlasText } from './engine/Text.js';
 import { Toast } from './engine/Toast.js';
+import { Update } from './engine/Update.js';
+import { LoadingScreen } from './states/LoadingScreen.js';
 import { TitleState } from './states/TitleState.js';
+import { UpdateState } from './states/UpdateState.js';
 
 const boot = document.getElementById('boot');
 const status = document.getElementById('boot-status');
@@ -35,6 +38,7 @@ function unlock() {
 }
 
 async function main() {
+  const pending = Update.check();
   Install.start();
   Display.attach(document.getElementById('stage'));
   Input.binds = Save.binds;
@@ -52,12 +56,18 @@ async function main() {
   Game.onError = showError;
   Game.start(document.getElementById('game'));
   document.addEventListener('fullscreenchange', () => Game.resize());
-  await Game.switchState(new TitleState(), { instant: true });
+  if (await pending) {
+    boot.hidden = true;
+    await Game.switchState(new UpdateState(), { instant: true, loader: new LoadingScreen('Updating...') });
+  } else {
+    await Game.switchState(new TitleState(), { instant: true });
+  }
   if (Game.error) return;
   boot.hidden = true;
   Offline.onFinished = (pack) => Toast.show(`${pack.name} is ready to play offline`);
   Install.onInstalled = () => Offline.saveMenus();
   if (installed) Offline.saveMenus();
+  Update.watch(() => Game.state?.canReload && !Game.switching && !Offline.active);
 }
 
 main().catch(showError);

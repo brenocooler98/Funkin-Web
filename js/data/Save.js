@@ -20,6 +20,7 @@ const DEFAULT_OPTIONS = {
   offset: 0,
   strumlineBackground: 0,
   subtitles: true,
+  hitboxMode: 'Arrows',
   invisibleHitbox: false,
   invisiblePause: false,
   volume: 1

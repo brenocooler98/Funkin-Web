@@ -6,6 +6,7 @@ import { Haptics } from '../../engine/Haptics.js';
 import { Input } from '../../engine/Input.js';
 import { SoundEffects, Volume } from '../../engine/Sound.js';
 import { Text } from '../../engine/Text.js';
+import { usesArrows } from '../../play/Strumline.js';
 import { BackButton } from '../BackButton.js';
 import { MenuList } from './MenuList.js';
 import { CheckboxItem, EnumItem, NumberItem } from './PreferenceItems.js';
@@ -60,7 +61,7 @@ export class PreferencesMenu {
 
   createItems() {
     this.checkbox('naughtyness', 'Naughtyness', 'When enabled, raunchy content (such as swearing, etc.) is displayed.');
-    this.checkbox('downscroll', 'Downscroll', 'When enabled, notes move downwards toward the strumline at the bottom of the screen.');
+    this.checkbox('downscroll', 'Downscroll', usesArrows() ? 'Always on with the Arrows hitbox. Change the Hitbox Mode in Mobile Options to use this.' : 'When enabled, notes move downwards toward the strumline at the bottom of the screen.');
     this.percentage('strumlineBackground', 'Strumline Background', 'Show a semi-transparent background behind the strumline.');
     this.checkbox('subtitles', 'Subtitles', 'When enabled, subtitles appear during some cutscenes.');
     if (Haptics.supported) {

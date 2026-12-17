@@ -17,7 +17,8 @@ It reads the same data files as the original game (characters, stages, note styl
 - Installable as an app on phones and computers
 - Offline mode: download single weeks or the whole game from the Options menu
 - The original cutscenes: videos with subtitles, dialogue and in-game scenes
-- Mobile Options to hide the touch columns and the pause button
+- Mobile Options with the original Arrows and Four Lanes hitboxes, and switches to hide the hitbox and the pause button
+- An update screen when a new version of the site is published
 - The original mobile main menu on touch screens, with the Options and Back buttons and the gyroscope pan
 - Scores and ranks saved in the browser
 

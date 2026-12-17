@@ -18,6 +18,7 @@ It reads the same data files as the original game (characters, stages, note styl
 - Offline mode: download single weeks or the whole game from the Options menu
 - The original cutscenes: videos with subtitles, dialogue and in-game scenes
 - Mobile Options to hide the touch columns and the pause button
+- The original mobile main menu on touch screens, with the Options and Back buttons and the gyroscope pan
 - Scores and ranks saved in the browser
 
 Not included yet: the rank animation in Freeplay and the chart editor.

@@ -34,6 +34,7 @@ const TICK = 1 / 24;
 const DIFFICULTY_X = 90;
 const LONG_PRESS = 500;
 const LEAVE_TIME = 0.5;
+const BACK_ALPHA = 0.3;
 const SWITCH_TIME = 0.8;
 const RETURN_TIME = 0.96;
 const DJ_AREA = { left: 10, right: 360, top: 230, bottom: 710 };
@@ -131,7 +132,8 @@ export class FreeplayState extends MenuState {
       sprite.setScale(0.4);
       return sprite;
     });
-    this.back = new BackButton(WIDTH - 180, HEIGHT - 160);
+    this.back = new BackButton(WIDTH, HEIGHT - 200, 0.7, BACK_ALPHA);
+    this.tweens.tween(this.back, { x: WIDTH - 230 }, 0.5, { ease: Ease.expoOut });
     this.score = 0;
     this.completionValue = 0;
     this.shownScore = 0;
@@ -390,18 +392,23 @@ export class FreeplayState extends MenuState {
     this.card.lightUp(this.light);
     this.tweens.timer(0.5, () => Haptics.menu(60));
     const { PlayLauncher } = await import('../play/PlayLauncher.js');
-    this.tweens.timer(this.style.startDelay, () => PlayLauncher.freeplay(song, remembered.difficulty));
+    this.tweens.timer(this.style.startDelay, () => {
+      this.tweens.tween(this.back, { alpha: 0 }, 0.2, { ease: Ease.quadOut });
+      PlayLauncher.freeplay(song, remembered.difficulty);
+    });
   }
 
   async leave() {
     this.chosen = true;
     SoundEffects.play('cancelMenu', 0.7);
-    if (Input.touch) this.back.animation.play('confirm', true);
     this.tweens.clear();
+    this.back.playConfirm();
+    this.tweens.tween(this.back, { alpha: 0 }, 0.3, { ease: Ease.quadOut, startDelay: 0.15 });
     this.infoVisible = true;
     this.card.disappear();
     this.dots.hide();
     const move = (target, values, duration) => this.tweens.tween(target, values, duration, { ease: Ease.expoIn });
+    move(this.back, { x: WIDTH + 300 }, 0.45);
     move(this.slide, { x: WIDTH }, 0.4);
     move(this.album.shift, { x: 400 }, 0.4);
     move(this.djShift, { x: -900 }, 0.5);
@@ -493,6 +500,8 @@ export class FreeplayState extends MenuState {
       this.preview.volume = this.preview.volume < volume ? Math.min(volume, this.preview.volume + step) : Math.max(volume, this.preview.volume - step);
     }
     super.update(elapsed);
+    if (this.chosen) this.back.disable();
+    else this.back.enabled = true;
     for (const member of [this.card, this.dj, this.letters, this.album, this.highscore, this.completion, this.back, ...this.selectors, ...this.difficultySprites.values(), ...this.scoreDigits, ...this.capsules]) member.update(elapsed);
     this.highscoreTimer -= elapsed;
     if (this.highscoreTimer <= 0) {

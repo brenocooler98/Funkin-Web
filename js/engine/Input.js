@@ -197,7 +197,7 @@ class InputManager {
 
   isTouching(sprite) {
     for (const pointer of this.pointers.values()) {
-      if (sprite.overlaps(pointer.current)) return true;
+      if (sprite.overlaps(pointer.start) && sprite.overlaps(pointer.current)) return true;
     }
     return false;
   }
